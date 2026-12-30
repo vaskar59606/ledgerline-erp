@@ -1,7 +1,7 @@
 {
   "name": "ledgerline-erp",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Offline-first Indian accounting & ERP alternative to TallyPrime",
   "type": "module",
   "scripts": {

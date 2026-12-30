@@ -380,7 +380,7 @@
         else if (recId === 'card-linux' && linApp) { cta.href = linApp.browser_download_url; cta.textContent = `Download for Linux (${fmtSize(linApp.size)})`; }
         else if (recId === 'card-android' && apk) { cta.href = apk.browser_download_url; cta.textContent = `Download for Android (${fmtSize(apk.size)})`; }
       } catch {
-        pill.textContent = '● v2.1.0 · Build in progress on GitHub';
+        pill.textContent = '● v2.1.1 · Build in progress on GitHub';
         status.innerHTML = `No public release tagged yet — installers appear here automatically once the <a href="https://github.com/${REPO}/actions" target="_blank" rel="noopener" style="color:var(--acc)">Build &amp; Release workflow</a> finishes. Meanwhile, you can use the <a href="./app/" style="color:var(--acc)">live Web App →</a>`;
       }
     }
