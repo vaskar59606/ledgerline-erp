@@ -1,6 +1,6 @@
 [package]
 name = "ledgerline-erp"
-version = "2.0.0"
+version = "2.1.0"
 description = "Offline-first Indian Accounting, GST & ERP alternative to TallyPrime"
 edition = "2021"
 
