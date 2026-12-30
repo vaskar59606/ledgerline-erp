@@ -24,6 +24,8 @@ export function PartiesView({ group, title }: { group: 'Sundry Debtors' | 'Sundr
 
   const reset = () => { setEditCode(null); setName(''); setGstin(''); setState(data.co.state || '27'); setPhone(''); setAddress(''); setCreditDays(30); setOpen(''); };
 
+  const isEditUsed = Boolean(editCode && data.vch.some((v) => v.lines.some((l) => l[0] === editCode)));
+
   const save = async () => {
     if (!name.trim()) { toast('Enter a name'); return; }
     if (gstin && !isValidGSTIN(gstin)) toast('Note: GSTIN format looks unusual');
@@ -32,7 +34,15 @@ export function PartiesView({ group, title }: { group: 'Sundry Debtors' | 'Sundr
       const cap = accBy(d, '3001')!;
       if (editCode) {
         const a = accBy(d, editCode);
-        if (a) { cap.open = r2(cap.open - (signedOpen - a.open)); a.name = name.trim(); a.open = signedOpen; a.meta = { gstin: gstin.toUpperCase(), state, phone, address, creditDays }; }
+        if (a) {
+          const used = d.vch.some((v) => v.lines.some((l) => l[0] === editCode));
+          if (!used) {
+            cap.open = r2(cap.open - (signedOpen - a.open));
+            a.open = signedOpen;
+          }
+          a.name = name.trim();
+          a.meta = { gstin: gstin.toUpperCase(), state, phone, address, creditDays };
+        }
       } else {
         cap.open = r2(cap.open - signedOpen);
         d.acc.push({ code: nextAccCode(d, group), name: name.trim(), group, open: signedOpen, meta: { gstin: gstin.toUpperCase(), state, phone, address, creditDays } });
@@ -46,7 +56,7 @@ export function PartiesView({ group, title }: { group: 'Sundry Debtors' | 'Sundr
   return (
     <div>
       <h1>{title}</h1>
-      <p className="sub">GSTIN prefix auto-sets State &amp; Place of Supply for CGST/SGST vs IGST.</p>
+      <p className="sub">GSTIN prefix auto-sets State &amp; Place of Supply. Once vouchers exist, adjust balances via Journal Voucher (F7).</p>
       <div className="card flush mb">
         <div className="row">
           <div className="fld" style={{ flex: 2 }}><label>Name</label><input className="in" value={name} onChange={(e) => setName(e.target.value)} /></div>
@@ -54,13 +64,22 @@ export function PartiesView({ group, title }: { group: 'Sundry Debtors' | 'Sundr
           <div className="fld"><label>State</label><select className="in" value={state} onChange={(e) => setState(e.target.value)}>{Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{k} - {v}</option>)}</select></div>
           <div className="fld"><label>Phone</label><input className="in" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
           <div className="fld" style={{ maxWidth: 95 }}><label>Credit d</label><input type="number" className="in num" value={creditDays} onChange={(e) => setCreditDays(Number(e.target.value) || 0)} /></div>
-          <div className="fld"><label>Opening ({DR_GROUPS.includes(group) ? 'Dr' : 'Cr'})</label><input type="number" step="0.01" className="in num" value={open} onChange={(e) => setOpen(e.target.value)} /></div>
+          <div className="fld">
+            <label>Opening ({DR_GROUPS.includes(group) ? 'Dr' : 'Cr'})</label>
+            <input type="number" step="0.01" className="in num" value={open} disabled={isEditUsed} title={isEditUsed ? 'Locked because vouchers exist — adjust via Journal Voucher (F7)' : undefined} onChange={(e) => setOpen(e.target.value)} />
+          </div>
           <div className="fld" style={{ flex: 2 }}><label>Address</label><input className="in" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
           <div className="fld" style={{ flex: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
             <button className="btn pri" onClick={() => void save()}>{editCode ? 'Update' : 'Add'}</button>
             {editCode && <button className="btn" onClick={reset}>Cancel</button>}
           </div>
         </div>
+        {isEditUsed && (
+          <div className="note warn" style={{ margin: '0 16px 14px' }}>
+            <span>Opening balance is locked because vouchers exist for this party. Change balances via a voucher.</span>
+            <button className="btn sm" onClick={() => navigate('vch', { vchType: 'Journal', prefillParty: editCode! })}>Pass Journal (F7) →</button>
+          </div>
+        )}
       </div>
       <div className="card flush">
         <div className="wrap">

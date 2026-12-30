@@ -148,12 +148,18 @@ export function PayrollView() {
     <div>
       <h1>Payroll &amp; Payslips</h1>
       <p className="sub">Attendance, Indian PF (Emp+Er 12%, ₹15k cap), ESI, PT, double-entry posting, Bank CSV &amp; printable payslips.</p>
+      {alreadyPosted && (
+        <div className="note warn">
+          <span>Payroll voucher <b className="mono">{vchNo}</b> is already posted — attendance is locked. Open the voucher to alter or delete it first.</span>
+          <button className="btn sm" onClick={() => navigate('vch', { editNo: vchNo })}>Open Voucher {vchNo} →</button>
+        </div>
+      )}
       <div className="card flush mb">
         <div className="ph">
           <h2>Attendance &amp; Overtime</h2>
           <input type="month" className="in" style={{ maxWidth: 165 }} value={ps.month} onChange={(e) => e.target.value && void updateCompany((d) => { d.ps.month = e.target.value; return d; })} />
-          <label className="flex">Std hrs <input type="number" className="in num" style={{ width: 72 }} value={ps.stdHrs} onChange={(e) => void updateCompany((d) => { d.ps.stdHrs = Number(e.target.value) || 208; return d; })} /></label>
-          <label className="flex">OT × <input type="number" step="0.5" className="in num" style={{ width: 64 }} value={ps.otMult} onChange={(e) => void updateCompany((d) => { d.ps.otMult = Number(e.target.value) || 2; return d; })} /></label>
+          <label className="flex">Std hrs <input type="number" className="in num" style={{ width: 72 }} disabled={alreadyPosted} value={ps.stdHrs} onChange={(e) => void updateCompany((d) => { d.ps.stdHrs = Number(e.target.value) || 208; return d; })} /></label>
+          <label className="flex">OT × <input type="number" step="0.5" className="in num" style={{ width: 64 }} disabled={alreadyPosted} value={ps.otMult} onChange={(e) => void updateCompany((d) => { d.ps.otMult = Number(e.target.value) || 2; return d; })} /></label>
           <span className="sp" />
           <button className="btn pri" onClick={() => setShowSheet(true)}>Payroll Autofill</button>
         </div>
@@ -166,8 +172,8 @@ export function PayrollView() {
                   <td className="mono">{emp.id}</td><td>{emp.name}</td><td>{emp.dept}</td>
                   <td className="num">{inr(emp.basic + emp.da + emp.hra + emp.other)}</td>
                   <td className="num">{calc.days}</td><td className="num">{calc.present}</td>
-                  <td className="num"><input type="number" min="0" max={days} className="in num" style={{ width: 74, display: 'inline-block' }} value={calc.lop} onChange={(e) => void updateCompany((d) => { d.ps.lop[emp.id] = Math.min(Math.max(Number(e.target.value) || 0, 0), days); return d; })} /></td>
-                  <td className="num"><input type="number" min="0" step="0.5" className="in num" style={{ width: 74, display: 'inline-block' }} value={calc.otHrs} onChange={(e) => void updateCompany((d) => { d.ps.ot[emp.id] = Math.max(Number(e.target.value) || 0, 0); return d; })} /></td>
+                  <td className="num"><input type="number" min="0" max={days} className="in num" style={{ width: 74, display: 'inline-block' }} disabled={alreadyPosted} value={calc.lop} onChange={(e) => void updateCompany((d) => { d.ps.lop[emp.id] = Math.min(Math.max(Number(e.target.value) || 0, 0), days); return d; })} /></td>
+                  <td className="num"><input type="number" min="0" step="0.5" className="in num" style={{ width: 74, display: 'inline-block' }} disabled={alreadyPosted} value={calc.otHrs} onChange={(e) => void updateCompany((d) => { d.ps.ot[emp.id] = Math.max(Number(e.target.value) || 0, 0); return d; })} /></td>
                   <td className="num"><button className="btn sm" onClick={() => openPayslip(emp.id)}>Payslip</button></td>
                 </tr>
               ))}
@@ -186,7 +192,11 @@ export function PayrollView() {
                 rows.map(({ emp, calc }) => [emp.name, emp.bank, emp.ifsc, calc.net.toFixed(2), `Salary ${ps.month}`]));
               toast('Bank CSV downloaded');
             }}><Download size={13} /> Bank CSV</button>
-            <button className="btn pri sm" onClick={() => void postPayroll()}>{alreadyPosted ? 'Already Posted' : 'Post Payroll Voucher'}</button>
+            {alreadyPosted ? (
+              <button className="btn sm" onClick={() => navigate('vch', { editNo: vchNo })}>Open Voucher {vchNo}</button>
+            ) : (
+              <button className="btn pri sm" onClick={() => void postPayroll()}>Post Payroll Voucher</button>
+            )}
           </div>
           <div className="wrap">
             <table className="tbl">

@@ -105,13 +105,28 @@ export function ItemsView() {
   const blank: Omit<Item, 'id'> = { name: '', sku: '', hsn: '', uom: 'Nos', rate: 0, purchaseRate: 0, gst: 18, openQty: 0, openRate: 0, reorder: 0, godown: data.godowns[0] || 'Main Warehouse', batchNo: '', expiryDate: '' };
   const [form, setForm] = useState<Omit<Item, 'id'>>(blank);
 
+  const isItemUsed = (itemName: string) =>
+    data.vch.some((v) => (v.items || []).some((i) => i.name.trim().toLowerCase() === itemName.trim().toLowerCase()));
+  const editingItem = editId ? data.items.find((x) => x.id === editId) : undefined;
+  const isEditUsed = Boolean(editingItem && isItemUsed(editingItem.name));
+
   const save = async () => {
     if (!form.name.trim()) { toast('Enter an item name'); return; }
     if (data.items.some((x) => x.name.toLowerCase() === form.name.trim().toLowerCase() && x.id !== editId)) { toast('Item already exists'); return; }
     await updateCompany((d) => {
       if (editId) {
         const idx = d.items.findIndex((x) => x.id === editId);
-        if (idx >= 0) d.items[idx] = { ...form, name: form.name.trim(), id: editId };
+        if (idx >= 0) {
+          const prev = d.items[idx];
+          const used = d.vch.some((v) => (v.items || []).some((i) => i.name.trim().toLowerCase() === prev.name.trim().toLowerCase()));
+          d.items[idx] = {
+            ...form,
+            name: form.name.trim(),
+            openQty: used ? prev.openQty : form.openQty,
+            openRate: used ? prev.openRate : form.openRate,
+            id: editId,
+          };
+        }
       } else {
         d.items.push({ ...form, name: form.name.trim(), id: uid('it') });
       }
@@ -125,7 +140,7 @@ export function ItemsView() {
   return (
     <div>
       <h1>Items Master</h1>
-      <p className="sub">Manage products &amp; services with optional Batch No. &amp; Expiry Date (SAC 99xx treated as services).</p>
+      <p className="sub">Manage products &amp; services (SAC 99xx treated as services). Once vouchers exist, adjust stock via Purchase/Sales vouchers.</p>
       <div className="card flush mb">
         <div className="row">
           <div className="fld" style={{ flex: 2 }}><label>Name</label><input className="in" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
@@ -134,8 +149,8 @@ export function ItemsView() {
           <div className="fld"><label>Sale Rate</label><input type="number" className="in num" value={form.rate} onChange={(e) => setForm({ ...form, rate: Number(e.target.value) || 0 })} /></div>
           <div className="fld"><label>Cost Rate</label><input type="number" className="in num" value={form.purchaseRate} onChange={(e) => setForm({ ...form, purchaseRate: Number(e.target.value) || 0 })} /></div>
           <div className="fld" style={{ maxWidth: 80 }}><label>GST%</label><input type="number" className="in num" value={form.gst} onChange={(e) => setForm({ ...form, gst: Number(e.target.value) || 0 })} /></div>
-          <div className="fld"><label>Open Qty</label><input type="number" className="in num" value={form.openQty} onChange={(e) => setForm({ ...form, openQty: Number(e.target.value) || 0 })} /></div>
-          <div className="fld"><label>Open Rate</label><input type="number" className="in num" value={form.openRate} onChange={(e) => setForm({ ...form, openRate: Number(e.target.value) || 0 })} /></div>
+          <div className="fld"><label>Open Qty</label><input type="number" className="in num" value={form.openQty} disabled={isEditUsed} title={isEditUsed ? 'Locked because vouchers exist — adjust stock via voucher' : undefined} onChange={(e) => setForm({ ...form, openQty: Number(e.target.value) || 0 })} /></div>
+          <div className="fld"><label>Open Rate</label><input type="number" className="in num" value={form.openRate} disabled={isEditUsed} title={isEditUsed ? 'Locked because vouchers exist — adjust stock via voucher' : undefined} onChange={(e) => setForm({ ...form, openRate: Number(e.target.value) || 0 })} /></div>
           <div className="fld"><label>Reorder</label><input type="number" className="in num" value={form.reorder} onChange={(e) => setForm({ ...form, reorder: Number(e.target.value) || 0 })} /></div>
           <div className="fld"><label>Godown</label><select className="in" value={form.godown} onChange={(e) => setForm({ ...form, godown: e.target.value })}>{data.godowns.map((g) => <option key={g}>{g}</option>)}</select></div>
           <div className="fld"><label>Batch No.</label><input className="in mono" value={form.batchNo || ''} onChange={(e) => setForm({ ...form, batchNo: e.target.value })} placeholder="Optional" /></div>
@@ -145,13 +160,21 @@ export function ItemsView() {
             {editId && <button className="btn" onClick={() => { setEditId(null); setForm(blank); }}>Cancel</button>}
           </div>
         </div>
+        {isEditUsed && (
+          <div className="note warn" style={{ margin: '0 16px 14px' }}>
+            <span>Opening stock is locked because vouchers reference this item. Adjust stock quantities via a voucher.</span>
+            <button className="btn sm" onClick={() => navigate('vch', { vchType: 'Purchase' })}>Open Voucher (F9) →</button>
+          </div>
+        )}
       </div>
       <div className="card flush">
         <div className="wrap">
           <table className="tbl">
             <thead><tr><th>Name</th><th>HSN/SAC</th><th>UOM</th><th>Godown</th><th className="num">Sale</th><th className="num">Cost</th><th className="num">GST%</th><th className="num">Open</th><th className="num">Reorder</th><th></th></tr></thead>
             <tbody>
-              {data.items.map((it) => (
+              {data.items.map((it) => {
+                const used = isItemUsed(it.name);
+                return (
                 <tr key={it.id}>
                   <td><button className="lk" onClick={() => navigate('stock', { itemName: it.name })}>{it.name}</button></td>
                   <td className="mono">{it.hsn}</td><td>{it.uom}</td><td>{it.godown}</td>
@@ -159,10 +182,11 @@ export function ItemsView() {
                   <td className="num">{it.gst}%</td><td className="num">{it.openQty}</td><td className="num">{it.reorder}</td>
                   <td className="num">
                     <button className="btn sm" onClick={() => { setEditId(it.id); setForm({ ...it }); }}>Edit</button>{' '}
-                    <button className="btn sm bad" onClick={() => void updateCompany((d) => { d.items = d.items.filter((x) => x.id !== it.id); return d; })}>Del</button>
+                    {!used && <button className="btn sm bad" onClick={() => void updateCompany((d) => { d.items = d.items.filter((x) => x.id !== it.id); return d; })}>Del</button>}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -178,6 +178,7 @@ export function ShortcutsModal() {
     ['F9', 'Purchase bill voucher'],
     ['Ctrl F8', 'Credit Note (Sales Return)'],
     ['Ctrl F9', 'Debit Note (Purchase Return)'],
+    ['Alt D', 'Delete voucher (inside Voucher Entry only)'],
     ['↑/↓, Enter, →', 'Navigate & open items inside Command Hub tree'],
     ['← / Backspace / Esc', 'Go up one level inside Command Hub tree'],
     ['Underlined letter', 'Jump directly to matching item in Command Hub'],

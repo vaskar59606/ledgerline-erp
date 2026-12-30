@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { logAndUpdate, useApp } from '../store';
+import { useApp } from '../store';
 import type { VoucherType } from '../core/types';
 import { accName, billPartyAmount, billSettled, billStatus, voucherTotal } from '../core/engine';
 import { exportCsv } from '../core/exports';
@@ -15,11 +15,10 @@ interface Props {
 }
 
 export function VoucherRegister({ title, sub, types, newType, newLabel }: Props) {
-  const { data, period, navigate, updateCompany, openInvoice, toast } = useApp();
+  const { data, period, navigate, openInvoice, toast } = useApp();
   const [q, setQ] = useState('');
   const [ty, setTy] = useState('');
   const [stf, setStf] = useState('');
-  const [delNo, setDelNo] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -50,21 +49,10 @@ export function VoucherRegister({ title, sub, types, newType, newLabel }: Props)
     return { dr: r2(dr), cr: r2(cr) };
   }, [filtered]);
 
-  const onDelete = async (no: string) => {
-    if (delNo !== no) { setDelNo(no); return; }
-    setDelNo(null);
-    await updateCompany((d) => {
-      const v = d.vch.find((x) => x.no === no);
-      d.vch = d.vch.filter((x) => x.no !== no);
-      return logAndUpdate(d, 'DELETE', no, `${v?.type || 'Voucher'} removed`);
-    });
-    toast(`Voucher ${no} deleted`);
-  };
-
   return (
     <div>
       <div className="flex mb">
-        <div><h1>{title}</h1><p className="sub" style={{ margin: 0 }}>{sub}</p></div>
+        <div><h1>{title}</h1><p className="sub" style={{ margin: 0 }}>{sub} Click any row to open the voucher to alter or delete.</p></div>
         <div className="sp" />
         {newType && <button className="btn pri" onClick={() => navigate('vch', { vchType: newType })}>{newLabel}</button>}
       </div>
@@ -114,12 +102,18 @@ export function VoucherRegister({ title, sub, types, newType, newLabel }: Props)
                 const st = billStatus(data, v);
                 const pend = ['Sales', 'Purchase'].includes(v.type) ? r2(billPartyAmount(v) - billSettled(data, v.no)) : 0;
                 return (
-                  <tr key={v.no}>
+                  <tr
+                    key={v.no}
+                    style={{ cursor: 'pointer' }}
+                    tabIndex={0}
+                    onClick={() => navigate('vch', { editNo: v.no })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') navigate('vch', { editNo: v.no }); }}
+                  >
                     <td>{fmtDate(v.date)}</td>
-                    <td><button className="lk mono" onClick={() => navigate('vch', { editNo: v.no })}>{v.no}</button></td>
+                    <td><button className="lk mono" onClick={(e) => { e.stopPropagation(); navigate('vch', { editNo: v.no }); }}>{v.no}</button></td>
                     <td>{v.type}</td>
                     <td className="wrap-txt">
-                      {v.party ? <button className="lk" onClick={() => navigate('ledger', { ledgerCode: v.party })}>{accName(data, v.party)}</button> : (v.narr || v.type)}
+                      {v.party ? <button className="lk" onClick={(e) => { e.stopPropagation(); navigate('ledger', { ledgerCode: v.party }); }}>{accName(data, v.party)}</button> : (v.narr || v.type)}
                       {v.party && v.narr && <div className="muted" style={{ fontSize: 11.5 }}>{v.narr}</div>}
                     </td>
                     <td className="num">{dr ? inr(dr) : ''}</td>
@@ -128,7 +122,7 @@ export function VoucherRegister({ title, sub, types, newType, newLabel }: Props)
                       <span className={`badge ${st}`}>{st}</span>
                       {pend > 0.01 && st !== 'Paid' && <div className="muted" style={{ fontSize: 11 }}>Due {inr0(pend)}</div>}
                     </td>
-                    <td className="num">
+                    <td className="num" onClick={(e) => e.stopPropagation()}>
                       <div className="flex" style={{ justifyContent: 'flex-end', gap: 4 }}>
                         {['Sales', 'Credit Note', 'Debit Note'].includes(v.type) && (
                           <button className="btn sm" onClick={() => openInvoice(v.no)}>Print</button>
@@ -144,8 +138,7 @@ export function VoucherRegister({ title, sub, types, newType, newLabel }: Props)
                             {v.type === 'Sales' ? 'Receive' : 'Pay'}
                           </button>
                         )}
-                        <button className="btn sm" onClick={() => navigate('vch', { editNo: v.no })}>Edit</button>
-                        <button className="btn sm bad" onClick={() => void onDelete(v.no)}>{delNo === v.no ? 'Confirm?' : 'Del'}</button>
+                        <button className="btn sm" onClick={() => navigate('vch', { editNo: v.no })}>Open</button>
                       </div>
                     </td>
                   </tr>

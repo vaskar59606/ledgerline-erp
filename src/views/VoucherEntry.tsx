@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { logAndUpdate, useApp } from '../store';
 import type { BillRef, JournalLine, TaxMode, Voucher, VoucherItemLine, VoucherType } from '../core/types';
@@ -72,8 +72,9 @@ export function VoucherEntryView() {
     if (existing && meta.jv) {
       return existing.lines.map((l) => ({ code: l[0], dr: l[1] ? String(l[1]) : '', cr: l[2] ? String(l[2]) : '' }));
     }
-    return [{ code: '', dr: '', cr: '' }, { code: '', dr: '', cr: '' }];
+    return [{ code: params.prefillParty || '', dr: '', cr: '' }, { code: '', dr: '', cr: '' }];
   });
+  const [confirmDel, setConfirmDel] = useState(false);
 
   const switchType = (t: VoucherType) => {
     setType(t);
@@ -261,9 +262,36 @@ export function VoucherEntryView() {
     }
   };
 
+  const onDelete = useCallback(async () => {
+    if (!existing) return;
+    if (!confirmDel) { setConfirmDel(true); toast('Press Delete or Alt+D again to confirm deletion'); return; }
+    const no = existing.no;
+    await updateCompany((d) => {
+      d.vch = d.vch.filter((x) => x.no !== no);
+      return logAndUpdate(d, 'DELETE', no, `${existing.type} removed from voucher entry`);
+    });
+    toast(`Voucher ${no} deleted`);
+    navigate(type === 'Purchase' ? 'bills' : type === 'Sales' ? 'inv' : type === 'Credit Note' ? 'cn' : type === 'Debit Note' ? 'dn' : type === 'Journal' ? 'jv' : type === 'Payroll' ? 'pay' : 'day');
+  }, [existing, confirmDel, updateCompany, toast, navigate, type]);
+
+  useEffect(() => {
+    if (!existing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        void onDelete();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [existing, onDelete]);
+
   return (
     <div>
-      <h1>{existing ? `Edit ${existing.no} (${type})` : `${type} Voucher`}</h1>
+      <div className="flex mb" style={{ alignItems: 'baseline', gap: 10 }}>
+        <h1 style={{ margin: 0 }}>{existing ? `Alter ${existing.no} (${type})` : `${type} Voucher`}</h1>
+        {existing && <span className="badge warn">Voucher Alteration</span>}
+      </div>
       <p className="sub">Keyboard-first double-entry voucher with live Dr/Cr preview and automatic GST/TDS posting.</p>
 
       {!existing && (
@@ -538,6 +566,16 @@ export function VoucherEntryView() {
         </div>
 
         <div className="mf">
+          {existing && (
+            <button
+              className="btn bad"
+              type="button"
+              style={{ marginRight: 'auto' }}
+              onClick={() => void onDelete()}
+            >
+              <Trash2 size={14} /> {confirmDel ? 'Confirm Delete?' : 'Delete Voucher'} <kbd>Alt+D</kbd>
+            </button>
+          )}
           {existing && ['Sales', 'Credit Note', 'Debit Note'].includes(type) && (
             <button className="btn" type="button" onClick={() => openInvoice(existing.no)}><Printer size={14} /> Print Invoice</button>
           )}
