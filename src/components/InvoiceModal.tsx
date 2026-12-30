@@ -4,7 +4,7 @@ import { Printer, X } from 'lucide-react';
 import { useApp } from '../store';
 import { accBy, billStatus } from '../core/engine';
 import { STATES } from '../core/constants';
-import { fmtDate, inr, numToWordsINR, r2 } from '../core/utils';
+import { fmtDate, inr, numToWordsINR, printModalDoc, r2 } from '../core/utils';
 
 export function InvoiceModal() {
   const { data, invoiceNo, openInvoice } = useApp();
@@ -41,11 +41,7 @@ export function InvoiceModal() {
     h.tax = r2(h.tax + i.tax);
   }
 
-  const doPrint = () => {
-    document.body.classList.add('printing-doc');
-    window.print();
-    window.setTimeout(() => document.body.classList.remove('printing-doc'), 400);
-  };
+  const doPrint = () => printModalDoc(format === 'pos');
 
   return (
     <div className="ov print-target" onMouseDown={(e) => { if (e.target === e.currentTarget) openInvoice(null); }}>
@@ -55,11 +51,11 @@ export function InvoiceModal() {
           <div className="flex">
             <button className={`btn sm ${format === 'a4' ? 'pri' : ''}`} onClick={() => setFormat('a4')}>A4 GST</button>
             <button className={`btn sm ${format === 'pos' ? 'pri' : ''}`} onClick={() => setFormat('pos')}>80mm POS</button>
-            <button className="btn teal sm" onClick={doPrint}><Printer size={14} /> Print</button>
+            <button className="btn teal sm" onClick={doPrint}><Printer size={14} /> Print / PDF</button>
             <button className="btn sm" onClick={() => openInvoice(null)}><X size={14} /></button>
           </div>
         </div>
-        <div style={{ padding: 16, background: 'var(--bg)' }}>
+        <div className="print-body" style={{ padding: 16, background: 'var(--bg)' }}>
           {format === 'pos' ? (
             <div className="pos-paper">
               <div style={{ textAlign: 'center' }}>
@@ -171,7 +167,7 @@ export function InvoiceModal() {
                     <tr>
                       <th>HSN/SAC</th>
                       <th className="num">Taxable</th>
-                      {isInter ? <th className="num">IGST</th> : <><th className="num">CGST</th><th className="num">SGST</th></>}
+                      {isNone ? null : isInter ? <th className="num">IGST</th> : <><th className="num">CGST</th><th className="num">SGST</th></>}
                       <th className="num">Tax</th>
                     </tr>
                   </thead>
@@ -180,7 +176,7 @@ export function InvoiceModal() {
                       <tr key={idx}>
                         <td>{h.hsn} ({h.gst}%)</td>
                         <td className="num">{inr(h.taxable)}</td>
-                        {isInter ? (
+                        {isNone ? null : isInter ? (
                           <td className="num">{inr(h.tax)}</td>
                         ) : (
                           <>

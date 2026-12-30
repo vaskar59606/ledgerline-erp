@@ -1,7 +1,7 @@
 import { Printer, X } from 'lucide-react';
 import { useApp } from '../store';
 import { calcEmployeePay } from '../core/engine';
-import { inr, numToWordsINR } from '../core/utils';
+import { inr, numToWordsINR, printModalDoc } from '../core/utils';
 
 export function PayslipModal() {
   const { data, payslipEmpId, openPayslip } = useApp();
@@ -9,11 +9,7 @@ export function PayslipModal() {
   if (!emp) return null;
 
   const pay = calcEmployeePay(emp, data.ps);
-  const doPrint = () => {
-    document.body.classList.add('printing-doc');
-    window.print();
-    window.setTimeout(() => document.body.classList.remove('printing-doc'), 400);
-  };
+  const doPrint = () => printModalDoc(false);
 
   return (
     <div className="ov print-target" onMouseDown={(e) => { if (e.target === e.currentTarget) openPayslip(null); }}>
@@ -25,7 +21,7 @@ export function PayslipModal() {
             <button className="btn sm" onClick={() => openPayslip(null)}><X size={14} /> Close</button>
           </div>
         </div>
-        <div style={{ padding: 16, background: 'var(--bg)' }}>
+        <div className="print-body" style={{ padding: 16, background: 'var(--bg)' }}>
           <div className="inv-paper">
             <div className="inv-head">
               <div>

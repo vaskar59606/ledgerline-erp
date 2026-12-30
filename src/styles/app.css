@@ -629,15 +629,80 @@ body.dense .hub-item { padding: 3.5px 10px; font-size: 12.5px; }
 
 @media print {
   @page { size: A4; margin: 10mm; }
-  body { display: block !important; background: #fff !important; color: #000 !important; }
-  .sidebar, .topbar, .tabbar, .calc-bar, .toast, .no-print, .scrim { display: none !important; }
-  .app-shell, .main-col, .content { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
-  body.printing-doc .app-shell { display: none !important; }
-  body.printing-doc .ov.print-target { position: static !important; background: none !important; padding: 0 !important; display: block !important; }
-  body.printing-doc .ov.print-target .modal { box-shadow: none !important; border: 0 !important; width: 100% !important; border-radius: 0 !important; }
-  body.printing-doc .ov.print-target .mh, body.printing-doc .ov.print-target .mf { display: none !important; }
-  body.printing-doc .inv-paper { border: 0 !important; padding: 0 !important; }
-  body.printing-doc .pos-paper { width: 78mm !important; border: 0 !important; padding: 2mm !important; margin: 0 !important; }
-  .card { border: 0 !important; box-shadow: none !important; }
-  .tbl th { background: #f1f5f9 !important; color: #000 !important; position: static !important; }
+  :root, :root[data-theme="dark"], body, body.dense {
+    --bg: #fff !important;
+    --panel: #fff !important;
+    --panel-soft: #f8fafc !important;
+    --ink: #0f172a !important;
+    --ink-2: #1e293b !important;
+    --mute: #475569 !important;
+    --line: #cbd5e1 !important;
+    --acc-soft: #eef2ff !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body, #root {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  .sidebar, .topbar, .tabbar, .calc-bar, .toast, .no-print, .scrim,
+  .tabs, .btn, .ph input, .ph select, .ph button, .note button { display: none !important; }
+  .app-shell, .main-col, .content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  /* Hide everything except the target invoice/payslip modal when printing a document */
+  body.printing-doc .app-shell,
+  body.printing-doc .ov:not(.print-target) { display: none !important; }
+  body.printing-doc .ov.print-target {
+    position: static !important;
+    inset: auto !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+  body.printing-doc .ov.print-target .modal {
+    box-shadow: none !important;
+    border: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+  body.printing-doc .ov.print-target .mh,
+  body.printing-doc .ov.print-target .mf { display: none !important; }
+  body.printing-doc .print-body { padding: 0 !important; background: #fff !important; }
+  body.printing-doc .inv-paper { border: 0 !important; padding: 0 !important; color: #0f172a !important; }
+  body.printing-doc .pos-paper {
+    width: 76mm !important;
+    border: 0 !important;
+    padding: 2mm !important;
+    margin: 0 auto !important;
+  }
+  .card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; break-inside: avoid; }
+  .card.flush { border: 1px solid #cbd5e1 !important; overflow: visible !important; }
+  .inv-box, .inv-foot, .inv-sig, tr { break-inside: avoid; page-break-inside: avoid; }
+  .wrap { overflow: visible !important; }
+  .tbl { font-size: 10.5px !important; width: 100% !important; }
+  .tbl thead { display: table-header-group; }
+  .tbl th, .tbl td {
+    height: auto !important;
+    padding: 5px 6px !important;
+    white-space: normal !important;
+    border-color: #cbd5e1 !important;
+  }
+  .tbl th { background: #f1f5f9 !important; color: #0f172a !important; position: static !important; }
+  .lk { color: #0f172a !important; text-decoration: none !important; }
+  .grid-eq, .grid2 { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .cards { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; }
 }

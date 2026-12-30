@@ -64,14 +64,16 @@ export function buildGstr1Json(d: CompanyData, from: string, to: string) {
     cur_gt: r2(g.out.taxable),
     b2b: Object.values(b2bByParty),
     b2cs: Object.values(b2csMap),
-    cdnr: g.cdnDocs.map((v) => ({
-      ctin: accBy(d, v.party)?.meta?.gstin || '',
-      nt_num: v.no,
-      nt_dt: fmtDate(v.date),
-      ntty: 'C',
-      val: voucherTotal(v),
-      pos: v.pos || d.co.state,
-    })),
+    cdnr: g.cdnDocs
+      .filter((v) => Boolean(accBy(d, v.party)?.meta?.gstin))
+      .map((v) => ({
+        ctin: accBy(d, v.party)?.meta?.gstin || '',
+        nt_num: v.no,
+        nt_dt: fmtDate(v.date),
+        ntty: 'C',
+        val: voucherTotal(v),
+        pos: v.pos || d.co.state,
+      })),
     hsn: {
       data: g.hsn.map((h, i) => ({
         num: i + 1,

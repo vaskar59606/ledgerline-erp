@@ -143,4 +143,39 @@ describe('Ledgerline ERP Accounting Engine', () => {
     expect(rows.find((r) => r.invNo === 'DTC/26/41')?.status).toBe('Books Only');
     expect(rows.find((r) => r.invNo === 'SUP/999')?.status).toBe('Portal Only');
   });
+
+  it('handles UTF-8 BOM, quoted CSV commas, comma-formatted numbers, and XML Dr/Cr suffixes', () => {
+    const bomCsv = [
+      '\uFEFFgstin,invNo,date,taxable,tax',
+      '"27AAACK4411D1Z9","KP/26-27/114","05-10-2026","27,000.00","3,240.00"',
+    ].join('\n');
+    const portal = parseGstr2bInput(bomCsv);
+    expect(portal).toHaveLength(1);
+    expect(portal[0].taxable).toBe(27000);
+    expect(portal[0].tax).toBe(3240);
+
+    const xmlWithCommas = `
+      <ENVELOPE><BODY><IMPORTDATA><REQUESTDATA>
+        <TALLYMESSAGE><LEDGER NAME="Test Debtor">
+          <NAME>Test Debtor</NAME><PARENT>Sundry Debtors</PARENT>
+          <OPENINGBALANCE>12,500.50 Dr</OPENINGBALANCE>
+        </LEDGER></TALLYMESSAGE>
+        <TALLYMESSAGE><LEDGER NAME="Capital">
+          <NAME>Capital</NAME><PARENT>Capital Account</PARENT>
+          <OPENINGBALANCE>12,500.50 Cr</OPENINGBALANCE>
+        </LEDGER></TALLYMESSAGE>
+      </REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`;
+    const blank = createBlankCompany('Comma Test', '2026-27', '27AABCA1234F1Z5', '27');
+    const res = importTallyXml(blank, xmlWithCommas);
+    expect(res.data.acc.find((a) => a.name === 'Test Debtor')?.open).toBe(12500.5);
+
+    // Unregistered Credit Note should never emit an empty ctin entry in GSTR-1 CDNR
+    const unregSample = structuredClone(sample);
+    unregSample.vch.push({
+      no: 'CN-UNREG', type: 'Credit Note', date: '2026-10-15', pos: '27', taxMode: 'INTRA',
+      narr: 'Walk-in return', lines: [['4001', 100, 0], ['1001', 0, 100]],
+    });
+    const gstr1 = buildGstr1Json(unregSample, '2026-04-01', '2027-03-31');
+    expect(gstr1.cdnr.every((c) => c.ctin.length > 0)).toBe(true);
+  });
 });

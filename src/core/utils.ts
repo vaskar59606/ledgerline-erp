@@ -83,15 +83,75 @@ export const csvCell = (v: unknown): string => {
 };
 
 export const downloadFile = (name: string, content: string, mime = 'text/plain;charset=utf-8'): void => {
+  const payload = mime.startsWith('text/csv') && !content.startsWith('\uFEFF') ? `\uFEFF${content}` : content;
   const a = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const url = URL.createObjectURL(new Blob([payload], { type: mime }));
   a.href = url;
   a.download = name;
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
+
+/** Parse a single RFC-4180 CSV line cleanly (supports quoted commas & escaped quotes) */
+export function parseCsvRow(line: string): string[] {
+  const cols: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      cols.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cols.push(cur.trim());
+  return cols;
+}
+
+/** Parse numbers from CSV/XML fields that may contain commas, currency symbols, or spaces */
+export function parseCsvNumber(raw: unknown): number {
+  const cleaned = String(raw ?? '').replace(/[₹$,\s]/g, '');
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Normalize DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD dates to ISO YYYY-MM-DD */
+export function normalizeDateToISO(raw: string): string {
+  const s = String(raw ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  const ymdSlash = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if (ymdSlash) return `${ymdSlash[1]}-${ymdSlash[2].padStart(2, '0')}-${ymdSlash[3].padStart(2, '0')}`;
+  return '';
+}
+
+/** Print an active modal document cleanly and keep print styles active until afterprint fires */
+export function printModalDoc(isPos = false): void {
+  const classes = isPos ? ['printing-doc', 'printing-pos'] : ['printing-doc'];
+  document.body.classList.add(...classes);
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    document.body.classList.remove('printing-doc', 'printing-pos');
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  // Ensure layout settles before opening print/PDF dialog; keep fallback for webviews without afterprint
+  requestAnimationFrame(() => {
+    window.print();
+    window.setTimeout(cleanup, 60000);
+  });
+}
 
 export const xmlEsc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>

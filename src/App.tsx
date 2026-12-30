@@ -157,6 +157,7 @@ function Shell() {
   };
 
   return (
+    <>
     <div className="app-shell">
       {mobileOpen && <div className="scrim" onClick={() => setMobileOpen(false)} />}
       <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
@@ -246,13 +247,14 @@ function Shell() {
           <button onClick={() => setMobileOpen(true)}><Menu size={18} />More</button>
         </nav>
       </div>
-
-      <CommandPalette />
-      <PeriodModal />
-      <ShortcutsModal />
-      <InvoiceModal />
-      <PayslipModal />
     </div>
+
+    <CommandPalette />
+    <PeriodModal />
+    <ShortcutsModal />
+    <InvoiceModal />
+    <PayslipModal />
+    </>
   );
 }
 

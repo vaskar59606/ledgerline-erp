@@ -3,7 +3,7 @@ import { Download, FileUp } from 'lucide-react';
 import { logAndUpdate, useApp } from '../store';
 import { accName, bankReconciliation, calcEmployeePay, isBankCash, monthDays, verifyLines } from '../core/engine';
 import { exportCsv } from '../core/exports';
-import { drCr, fmtDate, inr, inr0, r2 } from '../core/utils';
+import { drCr, fmtDate, inr, inr0, normalizeDateToISO, parseCsvNumber, parseCsvRow, r2 } from '../core/utils';
 
 export function BrsView() {
   const { data, navigate, updateCompany, toast } = useApp();
@@ -26,14 +26,14 @@ export function BrsView() {
   /* Auto-match bank statement CSV rows (format: date,ref/narration,amount) */
   const handleCsvMatch = async (file?: File) => {
     if (!file) return;
-    const text = await file.text();
-    const lines = text.split(/\r?\n/).slice(1).filter(Boolean);
+    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n/).slice(1).filter((l) => l.trim());
     let matched = 0;
     await updateCompany((d) => {
       for (const line of lines) {
-        const cols = line.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
-        const dt = cols[0];
-        const amt = Math.abs(Number(cols[2]) || 0);
+        const cols = parseCsvRow(line);
+        const dt = normalizeDateToISO(cols[0] || '');
+        const amt = Math.abs(parseCsvNumber(cols[2]));
         if (!dt || !amt) continue;
         const candidate = d.vch.find((v) => {
           if (v.bankMeta?.clearedDate) return false;

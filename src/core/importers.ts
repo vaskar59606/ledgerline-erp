@@ -1,7 +1,7 @@
 import type { Account, AccountGroup, CompanyData, JournalLine, Voucher, VoucherType } from './types';
 import { GROUP_LIST } from './constants';
 import { nextAccCode } from './engine';
-import { r2, uid } from './utils';
+import { parseCsvNumber, parseCsvRow, r2, uid } from './utils';
 
 const VTYPE_MAP: Record<string, VoucherType> = {
   sales: 'Sales',
@@ -98,7 +98,9 @@ export function importTallyXml(current: CompanyData, xml: string): TallyImportRe
     const gstin = xmlTag(blk, 'PARTYGSTIN');
     const existing = findAccByName(name);
     // In Tally XML, Debit opening is negative, Credit is positive (opposite of our signed convention)
-    const rawOpen = Number(xmlTag(blk, 'OPENINGBALANCE')) || 0;
+    const rawOpenStr = xmlTag(blk, 'OPENINGBALANCE');
+    const rawOpenBase = parseCsvNumber(rawOpenStr.replace(/\s*(dr|cr)\s*$/i, ''));
+    const rawOpen = /dr\s*$/i.test(rawOpenStr) ? -Math.abs(rawOpenBase) : /cr\s*$/i.test(rawOpenStr) ? Math.abs(rawOpenBase) : rawOpenBase;
     const signedOpen = r2(-rawOpen);
     if (existing) {
       if (existing.open === 0 && signedOpen !== 0) {
@@ -134,7 +136,7 @@ export function importTallyXml(current: CompanyData, xml: string): TallyImportRe
     for (const eb of entryBlocks) {
       const lName = xmlTag(eb, 'LEDGERNAME');
       if (!lName) continue;
-      const amt = Number(xmlTag(eb, 'AMOUNT')) || 0;
+      const amt = parseCsvNumber(xmlTag(eb, 'AMOUNT'));
       const deemed = xmlTag(eb, 'ISDEEMEDPOSITIVE').toLowerCase();
       // Tally XML: negative amount / ISDEEMEDPOSITIVE=Yes => Debit; positive => Credit
       const isDr = deemed ? deemed === 'yes' : amt < 0;
@@ -198,7 +200,7 @@ export interface Gstr2bMatchRow {
 }
 
 export function parseGstr2bInput(raw: string): Gstr2bPortalRow[] {
-  const trimmed = raw.trim();
+  const trimmed = raw.replace(/^\uFEFF/, '').trim();
   if (!trimmed) return [];
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     const json = JSON.parse(trimmed);
@@ -210,8 +212,8 @@ export function parseGstr2bInput(raw: string): Gstr2bPortalRow[] {
         const ctin = String(sup.ctin || '').toUpperCase();
         for (const inv of sup.inv) {
           const items = inv.items || inv.itms || [];
-          const txval = r2(items.reduce((s: number, it: Record<string, unknown>) => s + (Number(it.txval) || 0), 0));
-          const tax = r2(items.reduce((s: number, it: Record<string, unknown>) => s + (Number(it.igst || it.iamt) || 0) + (Number(it.cgst || it.camt) || 0) + (Number(it.sgst || it.samt) || 0), 0));
+          const txval = r2(items.reduce((s: number, it: Record<string, unknown>) => s + parseCsvNumber(it.txval), 0));
+          const tax = r2(items.reduce((s: number, it: Record<string, unknown>) => s + parseCsvNumber(it.igst || it.iamt) + parseCsvNumber(it.cgst || it.camt) + parseCsvNumber(it.sgst || it.samt), 0));
           out.push({ gstin: ctin, invNo: String(inv.inum || ''), date: String(inv.dt || inv.idt || ''), taxable: txval, tax });
         }
       } else {
@@ -219,8 +221,8 @@ export function parseGstr2bInput(raw: string): Gstr2bPortalRow[] {
           gstin: String(sup.gstin || sup.ctin || '').toUpperCase(),
           invNo: String(sup.invNo || sup.inum || ''),
           date: String(sup.date || sup.dt || ''),
-          taxable: r2(Number(sup.taxable || sup.txval) || 0),
-          tax: r2(Number(sup.tax) || 0),
+          taxable: r2(parseCsvNumber(sup.taxable || sup.txval)),
+          tax: r2(parseCsvNumber(sup.tax)),
         });
       }
     }
@@ -228,15 +230,15 @@ export function parseGstr2bInput(raw: string): Gstr2bPortalRow[] {
   }
 
   // CSV fallback: gstin,invNo,date,taxable,tax
-  const lines = trimmed.split(/\r?\n/).slice(1).filter(Boolean);
+  const lines = trimmed.split(/\r?\n/).slice(1).filter((l) => l.trim());
   return lines.map((line) => {
-    const cols = line.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+    const cols = parseCsvRow(line);
     return {
       gstin: (cols[0] || '').toUpperCase(),
       invNo: cols[1] || '',
       date: cols[2] || '',
-      taxable: r2(Number(cols[3]) || 0),
-      tax: r2(Number(cols[4]) || 0),
+      taxable: r2(parseCsvNumber(cols[3])),
+      tax: r2(parseCsvNumber(cols[4])),
     };
   }).filter((r) => r.invNo);
 }
