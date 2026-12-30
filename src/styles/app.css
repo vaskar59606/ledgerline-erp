@@ -460,3 +460,212 @@ textarea.in { height: auto; min-height: 76px; padding: 8px; resize: vertical; }
 @media print {
   body.printing-doc .pos-paper { width: 78mm !important; border: 0 !important; padding: 2mm !important; margin: 0 !important; }
 }
+
+/* Gateway of Tally Tree Screen */
+.gt-wrap {
+  display: grid;
+  grid-template-columns: minmax(290px, 1.1fr) minmax(320px, 430px) 154px;
+  gap: 16px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.gt-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gt-period-bar {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  padding: 10px 14px;
+}
+.gt-period-bar .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); font-weight: 700; }
+.gt-period-bar .val { font-size: 13px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gt-co-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  overflow: hidden;
+}
+.gt-co-head {
+  background: var(--side);
+  color: #fff;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.gt-co-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+}
+.gt-co-row:last-child { border-bottom: 0; }
+.gt-co-row.active { background: var(--hl); }
+.gt-co-row button.co-link {
+  background: none; border: 0; padding: 0; text-align: left; cursor: pointer;
+  color: var(--ink); font-weight: 600; font-size: 13.5px; flex: 1;
+}
+.gt-co-row button.co-link:hover { color: var(--acc); text-decoration: underline; }
+.gt-health {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gt-stat {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.gt-stat:hover { border-color: var(--acc); }
+.gt-stat small { display: block; color: var(--mute); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.gt-stat b { display: block; font-size: 16px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+.gt-tree-card {
+  background: var(--panel);
+  border: 2px solid color-mix(in srgb, var(--acc2) 55%, var(--line));
+  border-radius: var(--rad);
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+}
+body.dense .gt-tree-card { border-color: #0f172a; box-shadow: none; }
+.gt-tree-head {
+  background: var(--acc2);
+  color: #fff;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+body.dense .gt-tree-head { background: #0f172a; }
+.gt-tree-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; color: #fff; }
+.gt-tree-head small { font-size: 11px; opacity: 0.9; }
+.gt-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  color: var(--mute);
+}
+.gt-crumbs button {
+  background: none; border: 0; padding: 0; color: var(--acc); cursor: pointer; font-weight: 600; font-size: 11.5px;
+}
+.gt-crumbs button:hover { text-decoration: underline; }
+.gt-tree-body { padding: 4px 0 6px; }
+.gt-sec {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  padding: 7px 16px 2px;
+}
+.gt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 5px 16px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--ink);
+  gap: 10px;
+}
+body.dense .gt-row { padding: 3.5px 16px; font-size: 12.5px; }
+.gt-row .gt-lbl { flex: 1; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-row .gt-hk {
+  color: var(--acc);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.gt-row .gt-hint { font-size: 11px; color: var(--mute); font-family: ui-monospace, monospace; }
+.gt-row.active {
+  background: #fde68a;
+  color: #0f172a;
+  font-weight: 600;
+}
+.gt-row.active .gt-hk { color: #b91c1c; }
+.gt-row.active .gt-hint { color: #334155; }
+.gt-row:hover:not(.active) { background: var(--hl); }
+.gt-tree-foot {
+  border-top: 1px solid var(--line);
+  padding: 7px 14px;
+  font-size: 11px;
+  color: var(--mute);
+  background: var(--bg);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Right-side Tally F-Key button strip */
+.gt-fkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  padding: 8px;
+}
+.gt-fkeys .fk-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+  padding: 2px 6px 4px;
+}
+.gt-fkey {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 5px;
+  padding: 6px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.gt-fkey:hover { border-color: var(--acc); background: var(--hl); }
+.gt-fkey b { color: var(--acc); font-family: ui-monospace, monospace; font-size: 11px; }
+
+@media (max-width: 1080px) {
+  .gt-wrap { grid-template-columns: 1fr 1fr; }
+  .gt-fkeys { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .gt-fkeys .fk-title { width: 100%; }
+  .gt-fkey { width: auto; flex: 1 1 130px; }
+}
+@media (max-width: 760px) {
+  .gt-wrap { grid-template-columns: 1fr; }
+  .gt-tree-card { order: -1; }
+}

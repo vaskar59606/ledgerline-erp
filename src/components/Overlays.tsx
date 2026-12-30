@@ -8,6 +8,7 @@ import { evalCalculator, inr } from '../core/utils';
 interface CmdItem { label: string; kind: string; route: RouteId; params?: RouteParams }
 
 const STATIC_CMDS: CmdItem[] = [
+  { label: 'Gateway of Tally (Tree Menu)', kind: 'Home', route: 'gateway' },
   { label: 'Dashboard', kind: 'View', route: 'dash' },
   { label: 'Daybook', kind: 'View', route: 'day' },
   { label: 'Sales Invoices', kind: 'View', route: 'inv' },

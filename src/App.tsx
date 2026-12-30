@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Activity, ArrowLeftRight, BookOpen, Building2, Calculator, Clock, FileCheck,
-  FileText, History, Inbox, LayoutDashboard, List, Menu, Package,
+  FileText, FolderTree, History, Inbox, LayoutDashboard, List, Menu, Package,
   PenSquare, Receipt, RotateCcw, Scale, Search, Settings, ShieldCheck,
   Tag, TrendingUp, Users, Warehouse, HelpCircle, Factory,
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { fmtDate } from './core/utils';
 import { CommandPalette, CalculatorBar, PeriodModal, ShortcutsModal } from './components/Overlays';
 import { InvoiceModal } from './components/InvoiceModal';
 import { PayslipModal } from './components/PayslipModal';
+import { GatewayView } from './views/Gateway';
 import { DashboardView } from './views/Dashboard';
 import { VoucherRegister } from './views/VoucherRegister';
 import { VoucherEntryView } from './views/VoucherEntry';
@@ -37,37 +38,37 @@ function Shell() {
   const lowCnt = stockSummary(data).filter((s) => s.low).length;
 
   const navItems: NavEntry[] = [
-    { grp: 'Overview' },
+    { grp: 'Gateway' },
+    { id: 'gateway', label: 'Gateway of Tally', icon: <FolderTree size={16} /> },
     { id: 'dash', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
-    { grp: 'Sales & AR' },
-    { id: 'inv', label: 'Invoices', icon: <FileText size={16} /> },
-    { id: 'cn', label: 'Credit Notes', icon: <RotateCcw size={16} /> },
-    { id: 'out-rec', label: 'Receivables', icon: <Clock size={16} />, pill: overdueCnt || undefined },
-    { id: 'cust', label: 'Customers', icon: <Users size={16} /> },
-    { grp: 'Purchases & AP' },
-    { id: 'bills', label: 'Bills', icon: <Inbox size={16} /> },
-    { id: 'dn', label: 'Debit Notes', icon: <RotateCcw size={16} /> },
-    { id: 'orders', label: 'Orders & Quotes', icon: <Package size={16} /> },
-    { id: 'out-pay', label: 'Payables', icon: <Clock size={16} /> },
-    { id: 'vend', label: 'Vendors', icon: <Factory size={16} /> },
-    { grp: 'Accounting' },
-    { id: 'vch', label: 'Voucher Entry', icon: <PenSquare size={16} /> },
-    { id: 'jv', label: 'Journal Entries', icon: <PenSquare size={16} /> },
-    { id: 'day', label: 'Daybook', icon: <BookOpen size={16} /> },
+    { grp: 'Masters' },
     { id: 'coa', label: 'Chart of Accounts', icon: <List size={16} /> },
-    { id: 'brs', label: 'Bank Reconcile', icon: <ArrowLeftRight size={16} /> },
-    { grp: 'Inventory' },
-    { id: 'stock', label: 'Stock Summary', icon: <Warehouse size={16} />, pill: lowCnt || undefined },
-    { id: 'items', label: 'Items Master', icon: <Tag size={16} /> },
-    { grp: 'Reports & Tax' },
-    { id: 'tb', label: 'Trial Balance', icon: <Scale size={16} /> },
-    { id: 'pl', label: 'Profit & Loss', icon: <TrendingUp size={16} /> },
-    { id: 'bs', label: 'Balance Sheet', icon: <FileCheck size={16} /> },
-    { id: 'ratios', label: 'Ratios & Cash Flow', icon: <Activity size={16} /> },
-    { id: 'gst', label: 'GST (GSTR-1 / 3B)', icon: <ShieldCheck size={16} /> },
-    { id: 'tds', label: 'TDS Register', icon: <Receipt size={16} /> },
-    { grp: 'HR & Admin' },
+    { id: 'cust', label: 'Customers (Debtors)', icon: <Users size={16} /> },
+    { id: 'vend', label: 'Vendors (Creditors)', icon: <Factory size={16} /> },
+    { id: 'items', label: 'Stock Items', icon: <Tag size={16} /> },
+    { grp: 'Transactions' },
+    { id: 'vch', label: 'Vouchers (F4–F9)', icon: <PenSquare size={16} /> },
+    { id: 'day', label: 'Day Book', icon: <BookOpen size={16} /> },
+    { id: 'orders', label: 'Orders & Quotes', icon: <Package size={16} /> },
     { id: 'pay', label: 'Payroll', icon: <Users size={16} /> },
+    { grp: 'Utilities' },
+    { id: 'brs', label: 'Banking (BRS)', icon: <ArrowLeftRight size={16} /> },
+    { grp: 'Reports' },
+    { id: 'bs', label: 'Balance Sheet', icon: <FileCheck size={16} /> },
+    { id: 'pl', label: 'Profit & Loss A/c', icon: <TrendingUp size={16} /> },
+    { id: 'stock', label: 'Stock Summary', icon: <Warehouse size={16} />, pill: lowCnt || undefined },
+    { id: 'ratios', label: 'Ratio Analysis', icon: <Activity size={16} /> },
+    { id: 'tb', label: 'Trial Balance', icon: <Scale size={16} /> },
+    { id: 'inv', label: 'Sales Register', icon: <FileText size={16} /> },
+    { id: 'bills', label: 'Purchase Register', icon: <Inbox size={16} /> },
+    { id: 'cn', label: 'Credit Notes', icon: <RotateCcw size={16} /> },
+    { id: 'dn', label: 'Debit Notes', icon: <RotateCcw size={16} /> },
+    { id: 'jv', label: 'Journal Register', icon: <PenSquare size={16} /> },
+    { id: 'out-rec', label: 'Receivables', icon: <Clock size={16} />, pill: overdueCnt || undefined },
+    { id: 'out-pay', label: 'Payables', icon: <Clock size={16} /> },
+    { id: 'gst', label: 'GST (GSTR-1/2B/3B)', icon: <ShieldCheck size={16} /> },
+    { id: 'tds', label: 'TDS Register', icon: <Receipt size={16} /> },
+    { grp: 'Admin' },
     { id: 'companies', label: 'Companies & FY', icon: <Building2 size={16} /> },
     { id: 'audit', label: 'Audit Trail', icon: <History size={16} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={16} /> },
@@ -89,6 +90,7 @@ function Shell() {
         setSearchOpen(false); setHelpOpen(false); setPeriodModalOpen(false);
         openInvoice(null); openPayslip(null); setNewMenuOpen(false);
         if (['vch', 'ledger', 'order-new'].includes(route)) goBack();
+        else if (route !== 'gateway') navigate('gateway');
         return;
       }
       const vMap: Record<string, VoucherType> = e.ctrlKey
@@ -112,13 +114,14 @@ function Shell() {
 
   const renderPage = () => {
     switch (route) {
+      case 'gateway': return <GatewayView />;
       case 'dash': return <DashboardView />;
-      case 'day': return <VoucherRegister title="Daybook" sub="All double-entry vouchers in period." types={['Sales', 'Purchase', 'Receipt', 'Payment', 'Contra', 'Journal', 'Credit Note', 'Debit Note', 'Payroll']} />;
-      case 'inv': return <VoucherRegister title="Sales Invoices" sub="GST tax invoices with dynamic settlement status." types={['Sales']} newType="Sales" newLabel="+ New Invoice (F8)" />;
-      case 'bills': return <VoucherRegister title="Purchase Bills" sub="Vendor bills with Input Tax Credit and TDS deductions." types={['Purchase']} newType="Purchase" newLabel="+ New Bill (F9)" />;
+      case 'day': return <VoucherRegister title="Day Book" sub="All double-entry vouchers in period." types={['Sales', 'Purchase', 'Receipt', 'Payment', 'Contra', 'Journal', 'Credit Note', 'Debit Note', 'Payroll']} />;
+      case 'inv': return <VoucherRegister title="Sales Register" sub="GST tax invoices with dynamic settlement status." types={['Sales']} newType="Sales" newLabel="+ New Invoice (F8)" />;
+      case 'bills': return <VoucherRegister title="Purchase Register" sub="Vendor bills with Input Tax Credit and TDS deductions." types={['Purchase']} newType="Purchase" newLabel="+ New Bill (F9)" />;
       case 'cn': return <VoucherRegister title="Credit Notes" sub="Sales returns adjusting party balance & Output GST." types={['Credit Note']} newType="Credit Note" newLabel="+ New Credit Note" />;
       case 'dn': return <VoucherRegister title="Debit Notes" sub="Purchase returns adjusting vendor balance & Input GST." types={['Debit Note']} newType="Debit Note" newLabel="+ New Debit Note" />;
-      case 'jv': return <VoucherRegister title="Journal Entries" sub="Double-entry adjustment vouchers." types={['Journal']} newType="Journal" newLabel="+ New Journal (F7)" />;
+      case 'jv': return <VoucherRegister title="Journal Register" sub="Double-entry adjustment vouchers." types={['Journal']} newType="Journal" newLabel="+ New Journal (F7)" />;
       case 'vch': return <VoucherEntryView />;
       case 'out-rec': return <OutstandingView kind="rec" />;
       case 'out-pay': return <OutstandingView kind="pay" />;
@@ -141,7 +144,7 @@ function Shell() {
       case 'companies': return <CompaniesView />;
       case 'audit': return <AuditTrailView />;
       case 'settings': return <SettingsView />;
-      default: return <DashboardView />;
+      default: return <GatewayView />;
     }
   };
 
@@ -227,8 +230,8 @@ function Shell() {
         <CalculatorBar />
 
         <nav className="tabbar" aria-label="Mobile tabs">
-          <button className={route === 'dash' ? 'on' : ''} onClick={() => navigate('dash')}><LayoutDashboard size={18} />Home</button>
-          <button className={route === 'day' ? 'on' : ''} onClick={() => navigate('day')}><BookOpen size={18} />Daybook</button>
+          <button className={route === 'gateway' ? 'on' : ''} onClick={() => navigate('gateway')}><FolderTree size={18} />Gateway</button>
+          <button className={route === 'day' ? 'on' : ''} onClick={() => navigate('day')}><BookOpen size={18} />Day Book</button>
           <button className={route === 'vch' ? 'on' : ''} onClick={() => navigate('vch', { vchType: 'Sales' })}><PenSquare size={18} />New</button>
           <button className={route === 'tb' ? 'on' : ''} onClick={() => navigate('tb')}><Scale size={18} />Books</button>
           <button onClick={() => setMobileOpen(true)}><Menu size={18} />More</button>
