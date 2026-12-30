@@ -58,8 +58,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [companies, setCompanies] = useState<CompanyData[]>([]);
   const [activeId, setActiveId] = useState<string>('');
-  const [route, setRoute] = useState<RouteId>('gateway');
-  const [prevRoute, setPrevRoute] = useState<RouteId>('gateway');
+  const [route, setRoute] = useState<RouteId>('hub');
+  const [prevRoute, setPrevRoute] = useState<RouteId>('hub');
   const [params, setParams] = useState<RouteParams>({});
   const [period, setPeriod] = useState<PeriodFilter>({ mode: 'FY', from: '', to: '' });
   const [theme, setTheme] = useState<'' | 'light' | 'dark'>('');

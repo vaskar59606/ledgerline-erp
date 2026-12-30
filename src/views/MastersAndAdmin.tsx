@@ -186,7 +186,7 @@ export function SettingsView() {
       <h1>Settings &amp; Data Export</h1>
       <p className="sub">{data.co.name} · FY {data.co.fy}</p>
       <div className="tabs">
-        {[['co', 'Company Profile'], ['appearance', 'Appearance'], ['led', 'Ledgers'], ['godowns', 'Godowns'], ['emp', 'Employees'], ['data', 'Backup & Tally XML']].map(([k, l]) => (
+        {[['co', 'Company Profile'], ['appearance', 'Appearance'], ['led', 'Ledgers'], ['godowns', 'Godowns'], ['emp', 'Employees'], ['data', 'Backup & Data']].map(([k, l]) => (
           <button key={k} className={`btn sm ${tab === k ? 'pri' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -234,13 +234,13 @@ export function SettingsView() {
               </button>
               <button
                 className={`btn ${dense ? 'pri' : ''}`}
-                onClick={() => { setDenseMode(true); toast('Display mode set to Dense (Tally Classic)'); }}
+                onClick={() => { setDenseMode(true); toast('Display mode set to Compact Ledger'); }}
               >
-                Dense (Tally Classic)
+                Compact Ledger
               </button>
             </div>
             <small className="muted" style={{ display: 'block', marginTop: 6 }}>
-              Dense mode enables compact rows and high-contrast amber/slate Tally-style tables (overrides dark theme for maximum legibility).
+              Compact Ledger enables warm paper contrast, crisp dark table headers, and tight 30px rows for high-volume data entry.
             </small>
           </div>
         </div>
@@ -343,7 +343,7 @@ export function SettingsView() {
 
       {tab === 'data' && (
         <div className="card">
-          <h2>Backups &amp; Tally Interoperability</h2>
+          <h2>Backups &amp; Data Exchange</h2>
           <p className="sub">Active storage engine: <b>IndexedDB (<span className="mono">LedgerlineERP_v2</span>)</b> — ready for Tauri SQLite (<span className="mono">Data/</span> folder) on Windows, Linux &amp; Android.</p>
           <div className="flex">
             <button className="btn pri" onClick={() => {
@@ -357,11 +357,11 @@ export function SettingsView() {
               <FileUp size={14} /> Import JSON Backup
               <input type="file" accept=".json,application/json" hidden onChange={(e) => { void importBackup(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
-            <button className="btn teal" onClick={() => { downloadFile(`tally-export-${data.co.fy}.xml`, buildTallyXml(data), 'application/xml'); toast('Tally XML exported'); }}>
-              <FileCode2 size={14} /> Export Tally XML
+            <button className="btn teal" onClick={() => { downloadFile(`ledgerline-xml-${data.co.fy}.xml`, buildTallyXml(data), 'application/xml'); toast('Accounting XML exported'); }}>
+              <FileCode2 size={14} /> Export XML
             </button>
             <label className="btn" style={{ cursor: 'pointer' }}>
-              <FileUp size={14} /> Import Tally XML
+              <FileUp size={14} /> Import XML
               <input type="file" accept=".xml,text/xml,application/xml" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; e.target.value = '';
                 if (!f) return;
@@ -369,10 +369,13 @@ export function SettingsView() {
                   const res = importTallyXml(data, await f.text());
                   await updateCompany(() => res.data);
                   toast(`Imported ${res.ledgersAdded} ledgers & ${res.vouchersAdded} vouchers (${res.skipped} skipped)`);
-                } catch { toast('Invalid Tally XML file'); }
+                } catch { toast('Invalid XML ledger file'); }
               }} />
             </label>
           </div>
+          <small className="muted" style={{ display: 'block', marginTop: 10 }}>
+            XML export/import uses standard accounting ledger XML (compatible with TallyPrime XML backups).
+          </small>
         </div>
       )}
     </div>

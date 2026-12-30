@@ -8,7 +8,7 @@ import { evalCalculator, inr } from '../core/utils';
 interface CmdItem { label: string; kind: string; route: RouteId; params?: RouteParams }
 
 const STATIC_CMDS: CmdItem[] = [
-  { label: 'Gateway of Tally (Tree Menu)', kind: 'Home', route: 'gateway' },
+  { label: 'Command Hub (Tree Navigator)', kind: 'Home', route: 'hub' },
   { label: 'Dashboard', kind: 'View', route: 'dash' },
   { label: 'Daybook', kind: 'View', route: 'day' },
   { label: 'Sales Invoices', kind: 'View', route: 'inv' },
@@ -178,15 +178,18 @@ export function ShortcutsModal() {
     ['F9', 'Purchase bill voucher'],
     ['Ctrl F8', 'Credit Note (Sales Return)'],
     ['Ctrl F9', 'Debit Note (Purchase Return)'],
+    ['↑/↓, Enter, →', 'Navigate & open items inside Command Hub tree'],
+    ['← / Backspace / Esc', 'Go up one level inside Command Hub tree'],
+    ['Underlined letter', 'Jump directly to matching item in Command Hub'],
     ['Alt F2', 'Change accounting period'],
-    ['Ctrl N', 'Toggle Tally-style Calculator bar'],
+    ['Ctrl N', 'Toggle Calculator bar'],
     ['Esc', 'Close overlay / go back'],
     ['F1 / ?', 'Show this shortcut guide'],
   ];
   return (
     <div className="ov" onMouseDown={(e) => { if (e.target === e.currentTarget) setHelpOpen(false); }}>
       <div className="modal" style={{ width: 'min(540px, 100%)' }} role="dialog" aria-modal="true">
-        <div className="mh"><h2>Tally-style Keyboard Shortcuts</h2><button className="btn sm" onClick={() => setHelpOpen(false)}>Esc</button></div>
+        <div className="mh"><h2>Keyboard Shortcuts</h2><button className="btn sm" onClick={() => setHelpOpen(false)}>Esc</button></div>
         <div className="sc-grid">
           {rows.map(([k, desc]) => (
             <div key={k} style={{ display: 'contents' }}><kbd>{k}</kbd><span>{desc}</span></div>

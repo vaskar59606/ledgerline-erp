@@ -213,7 +213,7 @@ export interface PeriodFilter {
 }
 
 export type RouteId =
-  | 'gateway'
+  | 'hub'
   | 'dash'
   | 'day'
   | 'inv'

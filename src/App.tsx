@@ -12,7 +12,7 @@ import { fmtDate } from './core/utils';
 import { CommandPalette, CalculatorBar, PeriodModal, ShortcutsModal } from './components/Overlays';
 import { InvoiceModal } from './components/InvoiceModal';
 import { PayslipModal } from './components/PayslipModal';
-import { GatewayView } from './views/Gateway';
+import { CommandHubView } from './views/CommandHub';
 import { DashboardView } from './views/Dashboard';
 import { VoucherRegister } from './views/VoucherRegister';
 import { VoucherEntryView } from './views/VoucherEntry';
@@ -23,6 +23,39 @@ import { BrsView, PayrollView } from './views/BankingAndPayroll';
 import { AuditTrailView, CompaniesView, PartiesView, SettingsView } from './views/MastersAndAdmin';
 
 type NavEntry = { grp: string } | { id: RouteId; label: string; icon: ReactNode; pill?: number };
+
+const ROUTE_TITLES: Record<RouteId, string> = {
+  hub: 'Command Hub',
+  dash: 'Dashboard',
+  coa: 'Chart of Accounts',
+  cust: 'Customers',
+  vend: 'Vendors',
+  items: 'Stock Items',
+  vch: 'Voucher Entry',
+  day: 'Day Book',
+  orders: 'Orders & Quotes',
+  'order-new': 'New Order / Quote',
+  pay: 'Payroll',
+  brs: 'Bank Reconcile',
+  bs: 'Balance Sheet',
+  pl: 'Profit & Loss',
+  stock: 'Stock Summary',
+  ratios: 'Ratios & Cash Flow',
+  tb: 'Trial Balance',
+  inv: 'Sales Register',
+  bills: 'Purchase Register',
+  cn: 'Credit Notes',
+  dn: 'Debit Notes',
+  jv: 'Journal Register',
+  'out-rec': 'Receivables',
+  'out-pay': 'Payables',
+  gst: 'GST Reports',
+  tds: 'TDS Register',
+  ledger: 'Ledger Statement',
+  companies: 'Companies & FY',
+  audit: 'Audit Trail',
+  settings: 'Settings',
+};
 
 function Shell() {
   const {
@@ -38,26 +71,26 @@ function Shell() {
   const lowCnt = stockSummary(data).filter((s) => s.low).length;
 
   const navItems: NavEntry[] = [
-    { grp: 'Gateway' },
-    { id: 'gateway', label: 'Gateway of Tally', icon: <FolderTree size={16} /> },
+    { grp: 'Workspace' },
+    { id: 'hub', label: 'Command Hub', icon: <FolderTree size={16} /> },
     { id: 'dash', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
     { grp: 'Masters' },
     { id: 'coa', label: 'Chart of Accounts', icon: <List size={16} /> },
-    { id: 'cust', label: 'Customers (Debtors)', icon: <Users size={16} /> },
-    { id: 'vend', label: 'Vendors (Creditors)', icon: <Factory size={16} /> },
+    { id: 'cust', label: 'Customers', icon: <Users size={16} /> },
+    { id: 'vend', label: 'Vendors', icon: <Factory size={16} /> },
     { id: 'items', label: 'Stock Items', icon: <Tag size={16} /> },
     { grp: 'Transactions' },
-    { id: 'vch', label: 'Vouchers (F4–F9)', icon: <PenSquare size={16} /> },
+    { id: 'vch', label: 'Voucher Entry', icon: <PenSquare size={16} /> },
     { id: 'day', label: 'Day Book', icon: <BookOpen size={16} /> },
     { id: 'orders', label: 'Orders & Quotes', icon: <Package size={16} /> },
     { id: 'pay', label: 'Payroll', icon: <Users size={16} /> },
-    { grp: 'Utilities' },
-    { id: 'brs', label: 'Banking (BRS)', icon: <ArrowLeftRight size={16} /> },
+    { grp: 'Banking' },
+    { id: 'brs', label: 'Bank Reconcile', icon: <ArrowLeftRight size={16} /> },
     { grp: 'Reports' },
     { id: 'bs', label: 'Balance Sheet', icon: <FileCheck size={16} /> },
-    { id: 'pl', label: 'Profit & Loss A/c', icon: <TrendingUp size={16} /> },
+    { id: 'pl', label: 'Profit & Loss', icon: <TrendingUp size={16} /> },
     { id: 'stock', label: 'Stock Summary', icon: <Warehouse size={16} />, pill: lowCnt || undefined },
-    { id: 'ratios', label: 'Ratio Analysis', icon: <Activity size={16} /> },
+    { id: 'ratios', label: 'Ratios & Cash Flow', icon: <Activity size={16} /> },
     { id: 'tb', label: 'Trial Balance', icon: <Scale size={16} /> },
     { id: 'inv', label: 'Sales Register', icon: <FileText size={16} /> },
     { id: 'bills', label: 'Purchase Register', icon: <Inbox size={16} /> },
@@ -66,15 +99,15 @@ function Shell() {
     { id: 'jv', label: 'Journal Register', icon: <PenSquare size={16} /> },
     { id: 'out-rec', label: 'Receivables', icon: <Clock size={16} />, pill: overdueCnt || undefined },
     { id: 'out-pay', label: 'Payables', icon: <Clock size={16} /> },
-    { id: 'gst', label: 'GST (GSTR-1/2B/3B)', icon: <ShieldCheck size={16} /> },
+    { id: 'gst', label: 'GST Reports', icon: <ShieldCheck size={16} /> },
     { id: 'tds', label: 'TDS Register', icon: <Receipt size={16} /> },
-    { grp: 'Admin' },
+    { grp: 'System' },
     { id: 'companies', label: 'Companies & FY', icon: <Building2 size={16} /> },
     { id: 'audit', label: 'Audit Trail', icon: <History size={16} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={16} /> },
   ];
 
-  /* Global Tally-style Keyboard Shortcuts */
+  /* Global Keyboard Shortcuts */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -90,7 +123,7 @@ function Shell() {
         setSearchOpen(false); setHelpOpen(false); setPeriodModalOpen(false);
         openInvoice(null); openPayslip(null); setNewMenuOpen(false);
         if (['vch', 'ledger', 'order-new'].includes(route)) goBack();
-        else if (route !== 'gateway') navigate('gateway');
+        else if (route !== 'hub') navigate('hub');
         return;
       }
       const vMap: Record<string, VoucherType> = e.ctrlKey
@@ -114,7 +147,7 @@ function Shell() {
 
   const renderPage = () => {
     switch (route) {
-      case 'gateway': return <GatewayView />;
+      case 'hub': return <CommandHubView />;
       case 'dash': return <DashboardView />;
       case 'day': return <VoucherRegister title="Day Book" sub="All double-entry vouchers in period." types={['Sales', 'Purchase', 'Receipt', 'Payment', 'Contra', 'Journal', 'Credit Note', 'Debit Note', 'Payroll']} />;
       case 'inv': return <VoucherRegister title="Sales Register" sub="GST tax invoices with dynamic settlement status." types={['Sales']} newType="Sales" newLabel="+ New Invoice (F8)" />;
@@ -144,7 +177,7 @@ function Shell() {
       case 'companies': return <CompaniesView />;
       case 'audit': return <AuditTrailView />;
       case 'settings': return <SettingsView />;
-      default: return <GatewayView />;
+      default: return <CommandHubView />;
     }
   };
 
@@ -186,6 +219,7 @@ function Shell() {
           >
             <Menu size={16} />
           </button>
+          <span className="topbar-title hide-sm">{ROUTE_TITLES[route]}</span>
           <button className="btn search-trigger" onClick={() => setSearchOpen(true)}>
             <span className="st-l"><Search size={14} /> Search or go to…</span>
             <kbd className="hide-sm">Ctrl K</kbd>
@@ -230,7 +264,7 @@ function Shell() {
         <CalculatorBar />
 
         <nav className="tabbar" aria-label="Mobile tabs">
-          <button className={route === 'gateway' ? 'on' : ''} onClick={() => navigate('gateway')}><FolderTree size={18} />Gateway</button>
+          <button className={route === 'hub' ? 'on' : ''} onClick={() => navigate('hub')}><FolderTree size={18} />Hub</button>
           <button className={route === 'day' ? 'on' : ''} onClick={() => navigate('day')}><BookOpen size={18} />Day Book</button>
           <button className={route === 'vch' ? 'on' : ''} onClick={() => navigate('vch', { vchType: 'Sales' })}><PenSquare size={18} />New</button>
           <button className={route === 'tb' ? 'on' : ''} onClick={() => navigate('tb')}><Scale size={18} />Books</button>
