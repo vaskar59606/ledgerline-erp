@@ -99,12 +99,49 @@ jobs:
       - run: npx tauri android init --ci
       - run: npx tauri android build --apk
 
-      - name: Upload Android APK artifact
+      - name: Zipalign, Sign & Verify Android APK (v1+v2+v3)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT_DIR="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n1)"
+          ZIPALIGN="$BT_DIR/zipalign"
+          APKSIGNER="$BT_DIR/apksigner"
+          RAW_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*unsigned*.apk' -o -name '*.apk' | head -n1)"
+          echo "Signing source APK: $RAW_APK"
+          KS_PATH="$RUNNER_TEMP/ledgerline-release.jks"
+          KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-ledgerline2026}"
+          KEY_ALIAS="${ANDROID_KEY_ALIAS:-ledgerline}"
+          KEY_PASS="${ANDROID_KEY_PASSWORD:-$KS_PASS}"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+          else
+            echo "No signing secret found; generating temporary release keystore for installable APK"
+            keytool -genkeypair -v -keystore "$KS_PATH" -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Ledgerline ERP, O=Ledgerline, C=IN"
+          fi
+          mkdir -p signed-apk
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$RUNNER_TEMP/aligned.apk"
+          "$APKSIGNER" sign \
+            --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "signed-apk/Ledgerline.ERP_android.apk" \
+            "$RUNNER_TEMP/aligned.apk"
+          "$APKSIGNER" verify --verbose "signed-apk/Ledgerline.ERP_android.apk"
+          rm -f "$KS_PATH" "$RUNNER_TEMP/aligned.apk"
+
+      - name: Upload signed Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ledgerline-android-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
+          path: signed-apk/Ledgerline.ERP_android.apk
+          if-no-files-found: error
 
   publish-release:
     needs: [desktop, android]
