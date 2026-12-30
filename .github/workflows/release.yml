@@ -92,7 +92,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - run: npm ci
       - run: npm install -D @tauri-apps/cli@2
@@ -116,8 +116,12 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: List collected release files
-        run: ls -lh release-assets
+      - name: Flatten release installer files
+        run: |
+          mkdir -p release-flat
+          find release-assets -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.apk' \) -exec cp -v {} release-flat/ \;
+          ls -lh release-flat
+          test -n "$(ls -A release-flat)"
 
       - name: Determine release tag
         id: meta
@@ -137,7 +141,7 @@ jobs:
             Automated cross-platform builds for **Ledgerline ERP** (Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`, Android `.apk`).
             - Download portal: https://vaskar59606.github.io/ledgerline-erp/
             - Live Web App (PWA): https://vaskar59606.github.io/ledgerline-erp/app/
-          files: release-assets/*
+          files: release-flat/*
           make_latest: true
           draft: false
           prerelease: false
