@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v2.0.0)'
+        required: false
+        default: 'v2.0.0'
 
 permissions:
   contents: write
@@ -47,11 +52,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: ${{ matrix.args }}
-          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: 'Ledgerline ERP ${{ github.ref_name }}'
-          releaseBody: 'Automated builds for Windows (.exe/.msi), Linux (.AppImage/.deb), and Android (.apk).'
-          releaseDraft: true
-          prerelease: false
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
@@ -62,7 +62,7 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/deb/*.deb
-          if-no-files-found: ignore
+          if-no-files-found: warn
 
   android:
     runs-on: ubuntu-latest
@@ -79,12 +79,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK
+      - name: Configure pre-installed Android SDK & NDK
         run: |
-          sdkmanager "ndk;26.3.11579264"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n1)"
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+          echo "NDK_HOME=$SDK_ROOT/ndk/26.3.11579264" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -101,3 +105,41 @@ jobs:
           name: ledgerline-android-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
+
+  publish-release:
+    needs: [desktop, android]
+    if: ${{ always() && (needs.desktop.result == 'success' || needs.android.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List collected release files
+        run: ls -lh release-assets
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ inputs.tag || 'v2.0.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Ledgerline ERP ${{ steps.meta.outputs.tag }}
+          body: |
+            Automated cross-platform builds for **Ledgerline ERP** (Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`, Android `.apk`).
+            - Download portal: https://vaskar59606.github.io/ledgerline-erp/
+            - Live Web App (PWA): https://vaskar59606.github.io/ledgerline-erp/app/
+          files: release-assets/*
+          make_latest: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
