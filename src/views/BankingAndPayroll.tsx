@@ -1,95 +1,234 @@
 import { useMemo, useState } from 'react';
-import { Download, FileUp } from 'lucide-react';
+import { Download, FileUp, Printer, X } from 'lucide-react';
 import { logAndUpdate, useApp } from '../store';
 import { accName, bankReconciliation, calcEmployeePay, isBankCash, monthDays, verifyLines } from '../core/engine';
 import { exportCsv } from '../core/exports';
-import { drCr, fmtDate, inr, inr0, normalizeDateToISO, parseCsvNumber, parseCsvRow, r2 } from '../core/utils';
+import { matchBankStatementRows, parseBankCsv } from '../core/importers';
+import { drCr, fmtDate, inr, inr0, r2 } from '../core/utils';
 
 export function BrsView() {
-  const { data, navigate, updateCompany, toast } = useApp();
-  const banks = data.acc.filter(isBankCash);
+  const { data, period, navigate, updateCompany, toast } = useApp();
+  const allBankCash = data.acc.filter(isBankCash);
+  const bankOnly = allBankCash.filter((b) => b.code !== '1001' && !/^cash\b/i.test(b.name.trim()));
+  const banks = bankOnly.length ? bankOnly : allBankCash;
+
   const [bankCode, setBankCode] = useState(banks.find((b) => b.code === '1002')?.code || banks[0]?.code || '1002');
   const [filter, setFilter] = useState<'ALL' | 'UN' | 'CL'>('ALL');
-  const brs = useMemo(() => bankReconciliation(data, bankCode), [data, bankCode]);
+  const [asOf, setAsOf] = useState(period.to || '');
+  const [stmtBalRaw, setStmtBalRaw] = useState('');
 
+  const brs = useMemo(() => bankReconciliation(data, bankCode, asOf), [data, bankCode, asOf]);
   const rows = brs.txns.filter((t) => filter === 'ALL' || (filter === 'UN' ? !t.cleared : t.cleared));
 
+  const hasStmtBal = stmtBalRaw.trim() !== '' && Number.isFinite(Number(stmtBalRaw));
+  const stmtBal = hasStmtBal ? r2(Number(stmtBalRaw)) : 0;
+  const stmtDiff = hasStmtBal ? r2(stmtBal - brs.bankBal) : 0;
+
   const setCleared = async (no: string, dt: string) => {
+    const target = data.vch.find((x) => x.no === no);
+    if (dt && target && dt < target.date) {
+      toast(`Bank date cannot be earlier than voucher date (${fmtDate(target.date)})`);
+      return;
+    }
     await updateCompany((d) => {
       const v = d.vch.find((x) => x.no === no);
-      if (v) v.bankMeta = { ...(v.bankMeta || {}), clearedDate: dt };
-      return logAndUpdate(d, 'BRS', no, dt ? `Cleared on ${fmtDate(dt)}` : 'Cleared date removed');
+      if (v) {
+        const prevMap = v.bankMeta?.clearedByAcc || {};
+        const nextMap = { ...prevMap };
+        if (dt) nextMap[bankCode] = dt;
+        else delete nextMap[bankCode];
+        v.bankMeta = {
+          ...(v.bankMeta || {}),
+          clearedByAcc: nextMap,
+          // Keep legacy clearedDate synced when there is no conflicting bank account entry
+          clearedDate: Object.keys(nextMap).length <= 1 ? dt : (v.bankMeta?.clearedDate || dt),
+        };
+      }
+      return logAndUpdate(d, 'BRS', no, dt ? `Cleared (${bankCode}) on ${fmtDate(dt)}` : `Cleared date removed (${bankCode})`);
     });
     toast(dt ? `${no} reconciled` : `${no} marked pending`);
   };
 
-  /* Auto-match bank statement CSV rows (format: date,ref/narration,amount) */
+  /* Auto-match bank statement CSV (supports 3-col signed or 4+ col debit/credit exports) */
   const handleCsvMatch = async (file?: File) => {
     if (!file) return;
-    const text = (await file.text()).replace(/^\uFEFF/, '');
-    const lines = text.split(/\r?\n/).slice(1).filter((l) => l.trim());
-    let matched = 0;
-    await updateCompany((d) => {
-      for (const line of lines) {
-        const cols = parseCsvRow(line);
-        const dt = normalizeDateToISO(cols[0] || '');
-        const amt = Math.abs(parseCsvNumber(cols[2]));
-        if (!dt || !amt) continue;
-        const candidate = d.vch.find((v) => {
-          if (v.bankMeta?.clearedDate) return false;
-          const bl = v.lines.find((l) => l[0] === bankCode);
-          return bl && Math.abs((bl[1] || bl[2]) - amt) < 0.01;
-        });
-        if (candidate) {
-          candidate.bankMeta = { ...(candidate.bankMeta || {}), clearedDate: dt };
-          matched++;
-        }
+    try {
+      const parsed = parseBankCsv(await file.text());
+      if (!parsed.length) {
+        toast('No valid rows found (expected Date, Narration/Ref, Amount or Debit/Credit)');
+        return;
       }
-      return logAndUpdate(d, 'BRS', 'CSV', `Auto-matched ${matched} entries from ${file.name}`);
-    });
-    toast(`Auto-matched ${matched} bank statement row(s)`);
+      const res = matchBankStatementRows(data, bankCode, parsed);
+      await updateCompany(() => logAndUpdate(res.data, 'BRS', 'CSV', `Auto-matched ${res.matched} row(s), ${res.unmatched} unmatched from ${file.name}`));
+      toast(`Matched ${res.matched} row(s)${res.unmatched ? ` · ${res.unmatched} unmatched` : ''}`);
+    } catch {
+      toast('Could not parse bank statement CSV');
+    }
   };
+
+  const bankName = banks.find((b) => b.code === bankCode)?.name || 'Bank';
 
   return (
     <div>
-      <div className="flex mb">
-        <div><h1>Bank Reconciliation (BRS)</h1><p className="sub" style={{ margin: 0 }}>Match Book Balance vs Bank Statement Balance manually or via CSV auto-match.</p></div>
+      <div className="flex mb" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <h1>Bank Reconciliation (BRS)</h1>
+          <p className="sub" style={{ margin: 0 }}>
+            {bankName} · {asOf ? `As on ${fmtDate(asOf)}` : 'All Dates'} · {brs.reconciledCnt} reconciled, {brs.pendingCnt} pending
+          </p>
+        </div>
         <div className="sp" />
-        <label className="btn sm" style={{ cursor: 'pointer' }}>
+        <label className="btn sm" style={{ cursor: 'pointer' }} title="Supports Date,Ref,Amount or Date,Description,Debit,Credit">
           <FileUp size={13} /> Import Bank CSV
           <input type="file" accept=".csv,text/csv" hidden onChange={(e) => { void handleCsvMatch(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
-        <select className="in" style={{ maxWidth: 200 }} value={bankCode} onChange={(e) => setBankCode(e.target.value)}>
-          {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
-        </select>
-        <select className="in" style={{ maxWidth: 145 }} value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | 'UN' | 'CL')}>
-          <option value="ALL">All entries</option><option value="UN">Unreconciled</option><option value="CL">Reconciled</option>
-        </select>
+        <button
+          className="btn sm"
+          onClick={() => {
+            exportCsv(
+              `brs-${bankCode}-${asOf || 'all'}.csv`,
+              ['Voucher Date', 'Voucher No', 'Type', 'Particulars', 'Mode', 'Inst No', 'Debit', 'Credit', 'Bank Date', 'Status'],
+              rows.map((t) => [
+                t.v.date,
+                t.v.no,
+                t.v.type,
+                t.v.party ? accName(data, t.v.party) : (t.v.narr || t.v.type),
+                t.v.bankMeta?.mode || '',
+                t.v.bankMeta?.instNo || '',
+                t.dr ? t.dr.toFixed(2) : '',
+                t.cr ? t.cr.toFixed(2) : '',
+                t.clearedDate || '',
+                t.cleared ? 'Reconciled' : t.clearedAfterAsOf ? 'Cleared Later' : 'Pending',
+              ])
+            );
+            toast('BRS CSV exported');
+          }}
+        >
+          <Download size={13} /> CSV
+        </button>
+        <button className="btn sm" onClick={() => window.print()}><Printer size={13} /> Print</button>
       </div>
+
       <div className="cards">
         <div className="card"><div className="k">Balance as per Books</div><div className="v">{drCr(brs.bookBal)}</div></div>
-        <div className="card"><div className="k">Less: Uncleared Deposits</div><div className="v bad-txt">{inr(brs.unclearedDr)}</div></div>
-        <div className="card"><div className="k">Add: Uncleared Payments</div><div className="v ok-txt">{inr(brs.unclearedCr)}</div></div>
-        <div className="card"><div className="k">Balance as per Bank</div><div className="v">{drCr(brs.bankBal)}</div></div>
+        <div className="card"><div className="k">Less: Uncleared Deposits</div><div className="v bad-txt">{inr(brs.unclearedDr)}</div><small className="muted">Dr in books, not in bank</small></div>
+        <div className="card"><div className="k">Add: Uncleared Payments</div><div className="v ok-txt">{inr(brs.unclearedCr)}</div><small className="muted">Cr in books, not in bank</small></div>
+        <div className="card"><div className="k">Balance as per Bank</div><div className="v">{drCr(brs.bankBal)}</div><small className="muted">Computed bank balance</small></div>
       </div>
+
+      {hasStmtBal && (
+        <div className={`note ${Math.abs(stmtDiff) < 0.01 ? 'ok' : 'warn'}`}>
+          <span>
+            Statement Balance: <b>{drCr(stmtBal)}</b> · Computed Bank Balance: <b>{drCr(brs.bankBal)}</b> ·{' '}
+            {Math.abs(stmtDiff) < 0.01 ? (
+              <b>Fully Reconciled (₹0.00 diff)</b>
+            ) : (
+              <b>Unreconciled Diff: {drCr(stmtDiff)}</b>
+            )}
+          </span>
+          <button className="btn sm" onClick={() => setStmtBalRaw('')}>Clear</button>
+        </div>
+      )}
+
       <div className="card flush">
+        <div className="ph">
+          <select className="in" style={{ maxWidth: 190 }} value={bankCode} aria-label="Bank account" onChange={(e) => setBankCode(e.target.value)}>
+            {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+          </select>
+          <label className="flex" style={{ gap: 5, fontSize: 12 }}>
+            <span className="muted">As on</span>
+            <input type="date" className="in" style={{ width: 142 }} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          </label>
+          <select className="in" style={{ maxWidth: 140 }} value={filter} aria-label="Status filter" onChange={(e) => setFilter(e.target.value as 'ALL' | 'UN' | 'CL')}>
+            <option value="ALL">All entries</option>
+            <option value="UN">Pending ({brs.pendingCnt})</option>
+            <option value="CL">Reconciled ({brs.reconciledCnt})</option>
+          </select>
+          <span className="sp" />
+          <label className="flex" style={{ gap: 5, fontSize: 12 }}>
+            <span className="muted">Statement Bal</span>
+            <input
+              type="number"
+              step="0.01"
+              className="in num"
+              style={{ width: 136 }}
+              placeholder="Optional"
+              value={stmtBalRaw}
+              onChange={(e) => setStmtBalRaw(e.target.value)}
+            />
+          </label>
+        </div>
+
         <div className="wrap">
           <table className="tbl">
-            <thead><tr><th>Date</th><th>Voucher</th><th>Particulars</th><th>Mode / Inst</th><th className="num">Debit</th><th className="num">Credit</th><th>Bank Date</th><th>Status</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Voucher</th>
+                <th>Particulars</th>
+                <th className="num">Debit</th>
+                <th className="num">Credit</th>
+                <th>Bank Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
             <tbody>
-              {rows.length ? rows.map((t) => (
-                <tr key={t.v.no}>
+              {rows.length ? rows.map((t, idx) => (
+                <tr key={`${t.v.no}-${idx}`}>
                   <td>{fmtDate(t.v.date)}</td>
                   <td><button className="lk mono" onClick={() => navigate('vch', { editNo: t.v.no })}>{t.v.no}</button></td>
-                  <td>{t.v.party ? accName(data, t.v.party) : (t.v.narr || t.v.type)}</td>
-                  <td>{t.v.bankMeta?.mode || ''} {t.v.bankMeta?.instNo && <span className="mono muted">{t.v.bankMeta.instNo}</span>}</td>
+                  <td className="wrap-txt">
+                    <div>{t.v.party ? accName(data, t.v.party) : (t.v.narr || t.v.type)}</div>
+                    {(t.v.bankMeta?.mode || t.v.bankMeta?.instNo) && (
+                      <div className="muted" style={{ fontSize: 11 }}>
+                        {t.v.bankMeta?.mode || ''}{t.v.bankMeta?.instNo ? ` · ` : ''}<span className="mono">{t.v.bankMeta?.instNo || ''}</span>
+                      </div>
+                    )}
+                  </td>
                   <td className="num">{t.dr ? inr(t.dr) : ''}</td>
                   <td className="num">{t.cr ? inr(t.cr) : ''}</td>
-                  <td><input type="date" className="in" style={{ width: 146 }} value={t.v.bankMeta?.clearedDate || ''} onChange={(e) => void setCleared(t.v.no, e.target.value)} /></td>
-                  <td><span className={`badge ${t.cleared ? 'Reconciled' : 'Unreconciled'}`}>{t.cleared ? 'Reconciled' : 'Pending'}</span></td>
+                  <td>
+                    <div className="flex" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                      <input
+                        type="date"
+                        className="in"
+                        style={{ width: 134 }}
+                        min={t.v.date}
+                        value={t.clearedDate}
+                        onChange={(e) => void setCleared(t.v.no, e.target.value)}
+                      />
+                      {t.clearedDate && (
+                        <button
+                          type="button"
+                          className="btn sm no-print"
+                          style={{ padding: '4px 6px' }}
+                          title="Clear bank date (mark pending)"
+                          onClick={() => void setCleared(t.v.no, '')}
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`badge ${t.cleared ? 'Reconciled' : t.clearedAfterAsOf ? 'info' : 'Unreconciled'}`}>
+                      {t.cleared ? 'Reconciled' : t.clearedAfterAsOf ? 'Cleared Later' : 'Pending'}
+                    </span>
+                    {t.clearedAfterAsOf && (
+                      <div className="muted" style={{ fontSize: 10.5 }}>on {fmtDate(t.clearedDate)}</div>
+                    )}
+                  </td>
                 </tr>
-              )) : <tr><td colSpan={8} className="muted">No matching bank entries.</td></tr>}
+              )) : <tr><td colSpan={7} className="muted">No matching bank entries for this period.</td></tr>}
             </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}>Uncleared totals (pending as on {asOf ? fmtDate(asOf) : 'latest'})</td>
+                <td className="num bad-txt">{inr(brs.unclearedDr)}</td>
+                <td className="num ok-txt">{inr(brs.unclearedCr)}</td>
+                <td colSpan={2} className="num muted">Bank: {drCr(brs.bankBal)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

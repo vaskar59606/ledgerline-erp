@@ -105,6 +105,8 @@ export interface BankMeta {
   instNo?: string;
   instDate?: string;
   clearedDate?: string;
+  /** Per-bank clearance dates for multi-bank contra transfers */
+  clearedByAcc?: Record<string, string>;
 }
 
 /** [accountCode, debit, credit] */

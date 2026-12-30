@@ -441,28 +441,51 @@ export function stockSummary(d: CompanyData, godownFilter = '') {
 }
 
 /* ── Bank Reconciliation (BRS) ─────────────────────────────────── */
-export function bankReconciliation(d: CompanyData, bankCode: string) {
-  const bookBal = accBal(d, bankCode);
+export const getClearedDate = (v: Voucher, bankCode: string): string =>
+  v.bankMeta?.clearedByAcc?.[bankCode] ?? v.bankMeta?.clearedDate ?? '';
+
+export function bankReconciliation(d: CompanyData, bankCode: string, asOf = '') {
+  const bookBal = accBal(d, bankCode, asOf);
   let unclearedDr = 0;
   let unclearedCr = 0;
-  const txns: { v: Voucher; dr: number; cr: number; cleared: boolean }[] = [];
+  let reconciledCnt = 0;
+  let pendingCnt = 0;
+  const txns: {
+    v: Voucher;
+    dr: number;
+    cr: number;
+    cleared: boolean;
+    clearedDate: string;
+    clearedAfterAsOf: boolean;
+  }[] = [];
 
   for (const v of d.vch) {
+    if (asOf && v.date > asOf) continue;
     for (const l of v.lines) {
       if (l[0] !== bankCode) continue;
       const dr = r2(l[1]);
       const cr = r2(l[2]);
-      const cleared = Boolean(v.bankMeta?.clearedDate);
-      if (!cleared) { unclearedDr += dr; unclearedCr += cr; }
-      txns.push({ v, dr, cr, cleared });
+      const clearedDate = getClearedDate(v, bankCode);
+      const clearedAfterAsOf = Boolean(asOf && clearedDate && clearedDate > asOf);
+      const cleared = Boolean(clearedDate) && !clearedAfterAsOf;
+      if (cleared) {
+        reconciledCnt++;
+      } else {
+        pendingCnt++;
+        unclearedDr += dr;
+        unclearedCr += cr;
+      }
+      txns.push({ v, dr, cr, cleared, clearedDate, clearedAfterAsOf });
     }
   }
-  txns.sort((a, b) => b.v.date.localeCompare(a.v.date));
+  txns.sort((a, b) => b.v.date.localeCompare(a.v.date) || b.v.no.localeCompare(a.v.no));
   return {
     bookBal,
     unclearedDr: r2(unclearedDr),
     unclearedCr: r2(unclearedCr),
     bankBal: r2(bookBal - unclearedDr + unclearedCr),
+    reconciledCnt,
+    pendingCnt,
     txns,
   };
 }

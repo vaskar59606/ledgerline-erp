@@ -1,7 +1,7 @@
 import type { Account, AccountGroup, CompanyData, JournalLine, Voucher, VoucherType } from './types';
 import { GROUP_LIST } from './constants';
-import { nextAccCode } from './engine';
-import { parseCsvNumber, parseCsvRow, r2, uid } from './utils';
+import { getClearedDate, nextAccCode } from './engine';
+import { normalizeDateToISO, parseCsvNumber, parseCsvRow, r2, uid } from './utils';
 
 const VTYPE_MAP: Record<string, VoucherType> = {
   sales: 'Sales',
@@ -282,4 +282,112 @@ export function reconcileGstr2b(data: CompanyData, portalRows: Gstr2bPortalRow[]
   });
 
   return rows;
+}
+
+/* ── Bank Statement CSV Parsing & Direction-Safe Matching ──────── */
+export interface BankCsvRow {
+  date: string;
+  desc: string;
+  /** Book debit (deposit / bank credit) */
+  bookDr: number;
+  /** Book credit (withdrawal / bank debit) */
+  bookCr: number;
+  /** Unsigned amount when CSV has a single unsigned amount column */
+  unsignedAmt: number;
+}
+
+export function parseBankCsv(raw: string): BankCsvRow[] {
+  const cleaned = raw.replace(/^\uFEFF/, '').trim();
+  if (!cleaned) return [];
+  const allLines = cleaned.split(/\r?\n/).filter((l) => l.trim());
+  if (allLines.length < 2) return [];
+
+  const headers = parseCsvRow(allLines[0]).map((h) => h.toLowerCase());
+  const dateIdx = headers.findIndex((h) => h.includes('date'));
+  const descIdx = headers.findIndex((h) => h.includes('desc') || h.includes('narr') || h.includes('ref') || h.includes('partic'));
+  const drIdx = headers.findIndex((h) => h.includes('debit') || h.includes('withdraw') || h === 'dr');
+  const crIdx = headers.findIndex((h) => h.includes('credit') || h.includes('deposit') || h === 'cr');
+  const amtIdx = headers.findIndex((h) => h.includes('amount') || h === 'amt');
+
+  const out: BankCsvRow[] = [];
+  for (const line of allLines.slice(1)) {
+    const cols = parseCsvRow(line);
+    const date = normalizeDateToISO(cols[dateIdx >= 0 ? dateIdx : 0] || '');
+    if (!date) continue;
+    const desc = cols[descIdx >= 0 ? descIdx : 1] || '';
+
+    if (drIdx >= 0 && crIdx >= 0) {
+      // In a bank statement: Debit/Withdrawal = Book Credit (payment); Credit/Deposit = Book Debit (receipt)
+      const stmtDr = Math.abs(parseCsvNumber(cols[drIdx]));
+      const stmtCr = Math.abs(parseCsvNumber(cols[crIdx]));
+      if (stmtCr > 0) out.push({ date, desc, bookDr: r2(stmtCr), bookCr: 0, unsignedAmt: 0 });
+      else if (stmtDr > 0) out.push({ date, desc, bookDr: 0, bookCr: r2(stmtDr), unsignedAmt: 0 });
+      continue;
+    }
+
+    const rawAmt = cols[amtIdx >= 0 ? amtIdx : 2] || '';
+    const num = parseCsvNumber(rawAmt);
+    if (Math.abs(num) < 0.01) continue;
+    if (String(rawAmt).trim().startsWith('-') || num < 0) {
+      out.push({ date, desc, bookDr: 0, bookCr: r2(Math.abs(num)), unsignedAmt: 0 });
+    } else if (String(rawAmt).trim().startsWith('+')) {
+      out.push({ date, desc, bookDr: r2(num), bookCr: 0, unsignedAmt: 0 });
+    } else {
+      out.push({ date, desc, bookDr: 0, bookCr: 0, unsignedAmt: r2(num) });
+    }
+  }
+  return out;
+}
+
+export function matchBankStatementRows(
+  current: CompanyData,
+  bankCode: string,
+  stmtRows: BankCsvRow[]
+): { matched: number; unmatched: number; data: CompanyData } {
+  const draft: CompanyData = structuredClone(current);
+  let matched = 0;
+  let unmatched = 0;
+
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  for (const row of stmtRows) {
+    const descNorm = norm(row.desc);
+    const candidates = draft.vch.filter((v) => {
+      if (getClearedDate(v, bankCode)) return false;
+      if (row.date < v.date) return false;
+      const bl = v.lines.find((l) => l[0] === bankCode);
+      if (!bl) return false;
+      const dr = r2(bl[1]);
+      const cr = r2(bl[2]);
+      if (row.bookDr > 0) return Math.abs(dr - row.bookDr) < 0.01;
+      if (row.bookCr > 0) return Math.abs(cr - row.bookCr) < 0.01;
+      return Math.abs((dr || cr) - row.unsignedAmt) < 0.01;
+    });
+
+    if (!candidates.length) {
+      unmatched++;
+      continue;
+    }
+
+    // Prefer exact instrument number / voucher number / ref match inside narration
+    const refMatch = candidates.find((v) => {
+      const inst = norm(v.bankMeta?.instNo || '');
+      const vno = norm(v.no);
+      const vref = norm(v.ref || '');
+      return (inst.length >= 3 && descNorm.includes(inst))
+        || (vno.length >= 3 && descNorm.includes(vno))
+        || (vref.length >= 3 && descNorm.includes(vref));
+    });
+    const picked = refMatch || candidates[0];
+    const prevMap = picked.bankMeta?.clearedByAcc || {};
+    const nextMap = { ...prevMap, [bankCode]: row.date };
+    picked.bankMeta = {
+      ...(picked.bankMeta || {}),
+      clearedByAcc: nextMap,
+      clearedDate: Object.keys(nextMap).length <= 1 ? row.date : (picked.bankMeta?.clearedDate || row.date),
+    };
+    matched++;
+  }
+
+  return { matched, unmatched, data: draft };
 }

@@ -6,7 +6,7 @@ import {
   stockSummary, tdsRegister, trialBalance, verifyLines,
 } from './engine';
 import { buildGstr1Json, buildTallyXml } from './exports';
-import { importTallyXml, parseGstr2bInput, reconcileGstr2b } from './importers';
+import { importTallyXml, matchBankStatementRows, parseBankCsv, parseGstr2bInput, reconcileGstr2b } from './importers';
 import { createBlankCompany } from './templates';
 import { evalCalculator, numToWordsINR, r2 } from './utils';
 
@@ -177,5 +177,35 @@ describe('Ledgerline ERP Accounting Engine', () => {
     });
     const gstr1 = buildGstr1Json(unregSample, '2026-04-01', '2027-03-31');
     expect(gstr1.cdnr.every((c) => c.ctin.length > 0)).toBe(true);
+  });
+
+  it('handles BRS asOf dates, cleared-after-cutoff, direction-safe CSV matching, and per-bank clearance', () => {
+    const d = structuredClone(sample);
+    // Mark cheque RC-0002 (50000 Dr, date 2026-12-18) cleared on 2027-01-05
+    const rc2 = d.vch.find((v) => v.no === 'RC-0002')!;
+    rc2.bankMeta = { ...(rc2.bankMeta || {}), clearedByAcc: { '1002': '2027-01-05' }, clearedDate: '2027-01-05' };
+
+    // As on 2026-12-31, RC-0002 is still uncleared (clearedAfterAsOf)
+    const dec = bankReconciliation(d, '1002', '2026-12-31');
+    expect(dec.unclearedDr).toBe(50000);
+    expect(dec.txns.find((t) => t.v.no === 'RC-0002')?.clearedAfterAsOf).toBe(true);
+
+    // As on 2027-01-31, RC-0002 is cleared
+    const jan = bankReconciliation(d, '1002', '2027-01-31');
+    expect(jan.unclearedDr).toBe(0);
+
+    // 4-col bank statement CSV: debit (withdrawal) must NOT match a receipt (book Dr)
+    const csv = [
+      '\uFEFFDate,Description,Debit,Credit',
+      '22/12/2026,Wrong direction withdrawal,"50,000.00",',
+      '24/12/2026,Cheque 882104 Sharma Logistics,"20,000.00",',
+    ].join('\n');
+    const parsed = parseBankCsv(csv);
+    expect(parsed).toHaveLength(2);
+    const res = matchBankStatementRows(sample, '1002', parsed);
+    expect(res.matched).toBe(1);
+    expect(res.unmatched).toBe(1);
+    expect(res.data.vch.find((v) => v.no === 'PM-0002')?.bankMeta?.clearedByAcc?.['1002']).toBe('2026-12-24');
+    expect(res.data.vch.find((v) => v.no === 'RC-0002')?.bankMeta?.clearedDate || '').toBe('');
   });
 });
